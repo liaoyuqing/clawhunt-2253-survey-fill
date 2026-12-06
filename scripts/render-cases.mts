@@ -7,34 +7,32 @@ import { fileURLToPath } from 'node:url';
 import { findMockSurvey } from '../mock/data';
 import { isOptionDisabled } from '../utils/validate';
 import { describeState } from '../utils/state';
+import { branchType, parseBranches, planTypes, uncovered } from '../utils/render';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const survey = findMockSurvey('evt-demo-001')!;
-const lines = readFileSync(join(root, 'pages/survey/fill.wxml'), 'utf8').split('\n');
 const pad = (s: string, w = 26) => (s.length >= w ? s : s + ' '.repeat(w - s.length));
 const out: string[] = [];
 const say = (s = '') => out.push(s);
 
-// 1) 题型分发。WXML 的属性写法是「组件标签行在前、wx:if/elif 在下一行」，所以按行扫描而不是单条正则。
-// 判据：遇到 <q-xxx 记下组件名，紧随其后的第一条 wx:if/wx:elif 就是它的分支条件。
-const branches: { tag: string; cond: string; line: number }[] = [];
-let pending: { tag: string; line: number } | null = null;
-lines.forEach((text, i) => {
-  const tag = /^\s*<(q-[a-z]+)\b/.exec(text);
-  if (tag) { pending = { tag: tag[1], line: i + 1 }; return; }
-  const cond = /^\s*wx:(?:if|elif)="\{\{(.+?)\}\}"/.exec(text);
-  if (cond && pending) { branches.push({ tag: pending.tag, cond: cond[1], line: pending.line }); pending = null; }
-});
-const typeList = [...new Set(survey.questions.map((q) => q.type))].sort();
+// 1) 题型分发。抽表逻辑在 utils/render.ts（纯函数、被 tests/render.test.ts 直接覆盖），
+// 这里只负责读文件、调用、打印，保证「脚本输出的表」和「单测断言的表」是同一份实现。
+const wxml = readFileSync(join(root, 'pages/survey/fill.wxml'), 'utf8');
+const branches = parseBranches(wxml);
+const plan = planTypes(survey.questions, branches);
 say('=== 题型分发（pages/survey/fill.wxml） ===');
 say(pad('type') + pad('分支行') + pad('渲染组件') + '分支条件');
-for (const type of typeList) {
-  const hit = branches.find((b) => b.cond === `q.type === '${type}'`);
-  say(pad(type) + pad(hit ? 'L' + hit.line : '(缺失)') + pad(hit ? `<${hit.tag}>` : '-') + `q.type === '${type}'`);
+for (const row of [...plan].sort((a, b) => a.type.localeCompare(b.type))) {
+  const hit = branches.find((b) => branchType(b.condition) === row.type);
+  say(
+    pad(row.type) +
+      pad(hit ? 'L' + row.line : '(缺失)') +
+      pad(hit ? `<${row.component}>` : '-') +
+      (hit ? hit.condition : `q.type === '${row.type}'`),
+  );
 }
-const uncovered = branches.filter((b) => !typeList.some((t) => b.cond === `q.type === '${t}'`));
-say(`共 ${branches.length} 条题型分支，未被问卷覆盖：${uncovered.length}`);
-
+const uncoveredTypes = uncovered(plan);
+say(`共 ${branches.length} 条题型分支，未被问卷覆盖：${uncoveredTypes.length}`);
 // 2) 多选置灰：max_select=2，逐个选项算 isOptionDisabled，即 WXML 里 disabled="{{disabled || disabledKeys[item.key]}}" 的取值
 const multi = survey.questions.find((q) => q.type === 'multi')!;
 const picked = (multi.options ?? []).slice(0, multi.max_select ?? 0).map((o) => o.key);

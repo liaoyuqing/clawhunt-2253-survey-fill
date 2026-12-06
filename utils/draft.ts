@@ -65,27 +65,14 @@ function userTag(userId: unknown): string {
 }
 
 /**
- * key = event_id 明文 + 用户摘要，避免同一设备多账号串稿。
+ * key = 版本前缀 + event_id 明文 + 用户摘要，避免同一设备多账号串稿。
+ * 版本号进 key 本身：摘要算法或段格式一变，新 key 直接落不到旧记录上，
+ * 不需要额外的迁移分支，旧草稿自然读不到而不是被新逻辑误读。
  * event_id 带长度前缀：段边界可判定，含分隔符也不会与摘要段混淆。
  */
 export function draftKey(eventId: string, userId: string): string {
   const e = safeSeg(eventId);
-  return `survey_draft:${e.length}:${e}:${userTag(userId)}`;
-}
-
-/**
- * 反向解析 key：段数、长度前缀、摘要长度任一不符即视为旧格式。
- * 让「key 格式将来变了」在读路径上立刻暴露，而不是悄悄命中另一套 hash 写下的记录。
- */
-export function parseDraftKey(key: string): { eventId: string; tag: string } | null {
-  const head = 'survey_draft:';
-  if (!key.startsWith(head)) return null;
-  const parts = key.slice(head.length).split(':');
-  if (parts.length !== 3) return null;
-  const [lenText, eventId, tag] = parts;
-  if (!/^[0-9]+$/.test(lenText) || Number(lenText) !== eventId.length) return null;
-  if (!/^[0-9a-f]{16}$/.test(tag)) return null;
-  return { eventId, tag };
+  return `survey_draft:v${KEY_SCHEMA_VERSION}:${e.length}:${e}:${userTag(userId)}`;
 }
 
 /** 一次性 32 位校验和：不改动也校验不了密码学强度，只用于发现本地记录被就地改写。 */
@@ -247,7 +234,9 @@ export function loadDraft(
   if (!isRecord(raw)) return null;
   const record = raw as unknown as DraftRecord;
   if (record.version !== DRAFT_VERSION) return null;
-  if (record.schema !== KEY_SCHEMA_VERSION || !parseDraftKey(draftKey(eventId, userId))) return null;
+  // 版本既写在 key 前缀里（旧版本 key 根本读不到这条记录），也写在记录体内：
+  // 两道独立判据，任一处对不上都当没有草稿，不做静默迁移。
+  if (record.schema !== KEY_SCHEMA_VERSION) return null;
   // 归属校验同样用清洗后的 id 比较：同一个非法 id 前后必须落到同一条记录
   if (record.event_id !== safeSeg(eventId) || record.user_id !== safeSeg(userId)) return null;
   if (!isRecord(record.answers)) return null;

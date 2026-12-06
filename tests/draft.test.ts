@@ -90,7 +90,7 @@ describe('AC2 草稿暂存与恢复', () => {
     saveDraftNow(storage, EVENT, USER, { q_topic: 'supply' });
 
     // key 里只有 event_id 明文，用户段是 16 位摘要，本地拷走后无法还原账号标识
-    expect(draftKey(EVENT, USER)).toBe(`survey_draft:${EVENT.length}:${EVENT}:` + draftKey(EVENT, USER).split(':').pop());
+    expect(draftKey(EVENT, USER)).toBe(`survey_draft:v2:${EVENT.length}:${EVENT}:` + draftKey(EVENT, USER).split(':').pop());
     expect(draftKey(EVENT, USER).split(':').pop()).toMatch(/^[0-9a-f]{16}$/);
     expect(draftKey(EVENT, USER)).not.toContain(USER);
     expect(loadDraft(storage, 'evt-demo-closed', USER, QUESTIONS)).toBeNull();
@@ -262,8 +262,8 @@ describe('draftKey 输入加固', () => {
     const b = draftKey('evt-demo-001', 'etcpasswd');
     expect(a).toBe(b);
     expect(a).toBe(b);
-    expect(a.startsWith('survey_draft:12:evt-demo-001:')).toBe(true);
-    expect(a.split(':')).toHaveLength(4); // survey_draft / 长度 / event_id / 摘要，摘要里不会再出现分隔符
+    expect(a.startsWith('survey_draft:v2:12:evt-demo-001:')).toBe(true);
+    expect(a.split(':')).toHaveLength(5); // survey_draft / 版本 / 长度 / event_id / 摘要，摘要里不会再出现分隔符
     expect(draftKey('x', '')).toBe(draftKey('x', '/'));
     // 长度前缀让边界可判定：字段里带分隔符也不会与另一段混淆
     expect(draftKey('a:b', 'c')).not.toBe(draftKey('a', 'b:c'));
@@ -284,6 +284,23 @@ describe('draftKey 输入加固', () => {
   });
 });
 
+describe('草稿 key 版本化', () => {
+  it('AC2-18 版本号进 key 前缀，旧格式 key 读不到', () => {
+    const legacy = `survey_draft:${EVENT.length}:${EVENT}:0000000000000000`;
+    // 旧格式（版本号不在前缀里）不可能是 draftKey 的产物
+    expect(draftKey(EVENT, USER)).not.toBe(legacy);
+    expect(draftKey(EVENT, USER).startsWith('survey_draft:v2:')).toBe(true);
+  });
+
+  it('AC2-19 记录体 schema 对不上时按没有草稿处理', () => {
+    const storage = createMockStorage();
+    saveDraftNow(storage, EVENT, USER, { q_comment: '旧版本写的' });
+    const key = draftKey(EVENT, USER);
+    const rec = storage.get(key) as Record<string, unknown>;
+    storage.set(key, { ...rec, schema: 1 });
+    expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toBeNull();
+  });
+});
 describe('AC2 草稿超预算降级', () => {
   it('AC2-14 单题超预算时，丢弃最长答案后仍能读回其余答案', () => {
     const storage = createMockStorage();

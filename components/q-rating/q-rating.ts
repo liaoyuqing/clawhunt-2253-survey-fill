@@ -1,4 +1,5 @@
 import type { SurveyQuestion } from '../../typings/survey';
+import { normalizeNps } from '../../utils/nps';
 
 Component({
   properties: {
@@ -33,10 +34,15 @@ Component({
       this.setData({ starValue: value, starText: `${value}.0 分` });
       this.triggerEvent('answer', { value });
     },
+    /**
+     * NPS 只认 0–10 的整数：dataset 来自 WXML 渲染层，可能是字符串、小数或被改写的越界值，
+     * 后端按整数评分入库，所以送进 triggerEvent 之前先归一化，非法点击直接丢弃（不 setData、不上报）。
+     */
     onNpsTap(e: WechatMiniprogram.TouchEvent) {
-      const value = Number(e.currentTarget.dataset.value);
-      this.setData({ npsValue: value });
-      this.triggerEvent('answer', { value });
+      const score = normalizeNps(e.currentTarget.dataset.value);
+      if (score === null) return;
+      this.setData({ npsValue: score });
+      this.triggerEvent('answer', { value: score });
     },
   },
 });
