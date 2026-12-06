@@ -14,6 +14,7 @@ AC2 | 草稿按题目 schema 校验（安全） | 评分题塞字符串、单选
 AC2 | 退出再进入恢复 | 重新进入页面时已填答案全部回填，并提示已恢复 | 重开 evt-demo-001 后 answers 完整恢复，progress「已答 5 / 共 5 题」，footer「已恢复上次草稿」 | docs/screenshots/12-draft-restored.jpg
 AC2 | 提交成功清草稿 | 提交成功后 removeStorage，再次进入不再恢复旧答案 | 提交后 keys 只剩 ["demo_user_id"]，草稿 key 已被移除 | docs/screenshots/13-submit-success.jpg + tests/draft.test.ts AC2-3
 AC2 | 脏草稿兜底 | 版本或 key 不匹配时按无草稿处理 | loadDraft 返回 null，页面空白开始 | tests/draft.test.ts AC2-4
+AC2 | 草稿 key 输入加固（安全） | user_id/event_id 取自 query，含 `/`、`..` 或超长时清洗到字母数字与 -_ 并截断 64，空则 anon | draftKey('evt-demo-001','../../etc/passwd') === draftKey('evt-demo-001','etcpasswd')；200 字符串截断到 64 后仍能存取 | tests/draft.test.ts AC6-1/AC6-2（storage mock）
 
 AC3 | 多选上限禁用 | 达到 max_select=2 后未选中项 disabled，已选中项仍可反选 | 已选 2 项时「供应商匹配」「园区落地政策」灰化不可点，已选项仍可点掉 | docs/screenshots/04-type-multi-limit.jpg + tests/validate.test.ts AC3-1/AC3-2
 AC3 | 超限点击回退 | 第 3 项点击不新增，返回原集合并触发 overflow 提示 | toggleMulti 返回原集合；组件 triggerEvent('overflow',{max:2}) | tests/validate.test.ts AC3-3
