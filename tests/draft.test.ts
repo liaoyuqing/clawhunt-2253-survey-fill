@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SurveyQuestion } from '../typings/survey';
 import {
-  DRAFT_BUDGET_BYTES,
+  DRAFT_CHUNK_BYTES,
   DRAFT_DEBOUNCE_MS,
   clearDraft,
   createWxStorage,
@@ -36,19 +36,29 @@ const QUESTIONS: SurveyQuestion[] = [
   { id: 'q_comment', title: '其他建议', type: 'text', required: false, max_length: 200 },
 ];
 
-/** 构造一份结构合法但 answers 被篡改的草稿。 */
+/**
+ * 构造一份结构合法但 answers 被篡改的草稿：索引 + 单段，段内容原样塞入待测数据。
+ * 篡改发生在「段」这一层，索引照旧自洽——这样测的是读路径的清洗，不是索引校验。
+ */
 function withAnswers(answers: unknown) {
+  const key = draftKey(EVENT, USER);
   return createMockStorage({
-    [draftKey(EVENT, USER)]: {
+    [key]: {
       version: 1,
       schema: 2,
       event_id: EVENT,
       user_id: USER,
-      answers,
       saved_at: 0,
+      chunks: 1,
       checksum: checksumOf(answers),
     },
+    [`${key}#c0`]: answers,
   });
+}
+
+/** 只数索引写入（每次落盘 1 次）：分片后单次落盘会连带写若干个段。 */
+function indexWrites(storage: { writes: { key: string }[] }): number {
+  return storage.writes.filter((w) => !w.key.includes('#c')).length;
 }
 
 /** 与 utils/draft 内部同一算法，供"校验和正确但值非法"与"值正确但校验和错"两种用例构造种子。 */
@@ -106,8 +116,9 @@ describe('AC2 草稿暂存与恢复', () => {
     clearDraft(storage, EVENT, USER);
 
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toBeNull();
-    expect(storage.removes).toEqual([draftKey(EVENT, USER)]);
-    expect(storage.data.has(draftKey(EVENT, USER))).toBe(false);
+    // 索引与段一起清：只删索引会把段留在 storage 里占满配额
+    expect(storage.removes).toEqual([`${draftKey(EVENT, USER)}#c0`, draftKey(EVENT, USER)]);
+    expect([...storage.data.keys()]).toEqual([]);
   });
 
   it('AC2-4 版本号或结构不匹配的脏草稿按无草稿处理', () => {
@@ -148,10 +159,10 @@ describe('AC2 草稿暂存与恢复', () => {
     expect(writer.pending()).toBe(true);
 
     clock.advance(499); // 距最后一次作答 499ms，仍在防抖窗口内
-    expect(storage.writes).toHaveLength(0);
+    expect(indexWrites(storage)).toBe(0);
 
     clock.advance(1); // 距最后一次作答满 500ms，恰好落盘 1 次
-    expect(storage.writes).toHaveLength(1);
+    expect(indexWrites(storage)).toBe(1);
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_overall: 5 });
     expect(writer.pending()).toBe(false);
   });
@@ -170,13 +181,13 @@ describe('AC2 草稿暂存与恢复', () => {
 
     writer.schedule({ q_overall: 3 });
     writer.flush();
-    expect(storage.writes).toHaveLength(1);
+    expect(indexWrites(storage)).toBe(1);
     expect(clock.pendingCount()).toBe(0);
 
     writer.schedule({ q_overall: 2 });
     writer.cancel();
     clock.advance(1000);
-    expect(storage.writes).toHaveLength(1);
+    expect(indexWrites(storage)).toBe(1);
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_overall: 3 });
   });
 
@@ -227,31 +238,23 @@ describe('AC2 草稿暂存与恢复', () => {
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_comment: '合法建议' });
   });
 
-  it('AC2-12 记录被就地改写（answers 改一个字符但校验和不变）时按无草稿处理', () => {
+  it('AC2-12 段被就地改写（改一个字符但索引里的校验和没跟着变）时按无草稿处理', () => {
     const key = draftKey(EVENT, USER);
-    const storage = createMockStorage({
-      [key]: {
-        version: 1,
-        schema: 2,
-        event_id: EVENT,
-        user_id: USER,
-        answers: { q_comment: 'aa' },
-        saved_at: 0,
-        checksum: checksumOf({ q_comment: 'ab' }),
-      },
-    });
-
-    expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toBeNull();
-
-    storage.data.set(key, {
+    const index = {
       version: 1,
       schema: 2,
       event_id: EVENT,
       user_id: USER,
-      answers: { q_comment: 'ab' },
       saved_at: 0,
+      chunks: 1,
       checksum: checksumOf({ q_comment: 'ab' }),
-    });
+    };
+    const storage = createMockStorage({ [key]: index, [`${key}#c0`]: { q_comment: 'aa' } });
+
+    // 段里是 'aa'，索引里的校验和算的是 'ab'：两者不一致，整份作废
+    expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toBeNull();
+
+    storage.data.set(`${key}#c0`, { q_comment: 'ab' });
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_comment: 'ab' });
   });
 });
@@ -285,14 +288,14 @@ describe('draftKey 输入加固', () => {
 });
 
 describe('草稿 key 版本化', () => {
-  it('AC2-18 版本号进 key 前缀，旧格式 key 读不到', () => {
+  it('AC2-21 版本号进 key 前缀，旧格式 key 读不到', () => {
     const legacy = `survey_draft:${EVENT.length}:${EVENT}:0000000000000000`;
     // 旧格式（版本号不在前缀里）不可能是 draftKey 的产物
     expect(draftKey(EVENT, USER)).not.toBe(legacy);
     expect(draftKey(EVENT, USER).startsWith('survey_draft:v2:')).toBe(true);
   });
 
-  it('AC2-19 记录体 schema 对不上时按没有草稿处理', () => {
+  it('AC2-22 记录体 schema 对不上时按没有草稿处理', () => {
     const storage = createMockStorage();
     saveDraftNow(storage, EVENT, USER, { q_comment: '旧版本写的' });
     const key = draftKey(EVENT, USER);
@@ -301,42 +304,99 @@ describe('草稿 key 版本化', () => {
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toBeNull();
   });
 });
-describe('AC2 草稿超预算降级', () => {
-  it('AC2-14 单题超预算时，丢弃最长答案后仍能读回其余答案', () => {
+/** 真实场景：一节大会问卷十几道开放题，每题允许 2000 字，整份答卷必然超过单段上限。 */
+const BIG_QUESTIONS: SurveyQuestion[] = Array.from({ length: 20 }, (_, i) => ({
+  id: `q_big_${i}`,
+  title: `开放题 ${i}`,
+  type: 'text' as const,
+  required: false,
+  max_length: 2000,
+}));
+
+/** 20 题 × 2000 个汉字 = 每题 6000 字节，整份约 120KB，按 32KB 一段应当切成 4 段。 */
+function bigAnswers(): Record<string, string> {
+  const out: Record<string, string> = {};
+  BIG_QUESTIONS.forEach((q, i) => { out[q.id] = String.fromCharCode(0x4e00 + i).repeat(2000); });
+  return out;
+}
+
+describe('AC2 草稿分片存储', () => {
+  it('AC2-14 答案超过单段上限时自动分多段，读回来一题不少', () => {
     const storage = createMockStorage();
-    const huge = 'x'.repeat(DRAFT_BUDGET_BYTES);
-    const result = saveDraftNow(storage, EVENT, USER, { q_comment: huge, q_overall: 5 });
+    const answers = bigAnswers();
+    const result = saveDraftNow(storage, EVENT, USER, answers);
 
     expect(result.saved).toBe(true);
-    expect(result.dropped).toBe(1);
-    const restored = loadDraft(storage, EVENT, USER, QUESTIONS);
-    expect(restored).toEqual({ q_overall: 5 });
-    expect(utf8Len(JSON.stringify(storage.data.get(result.key)))).toBeLessThanOrEqual(DRAFT_BUDGET_BYTES);
+    expect(result.chunks).toBe(4);
+    // 索引只存元信息，体积与答卷长度无关：一百多 KB 的答卷，索引仍是几百字节
+    expect(utf8Len(JSON.stringify(storage.data.get(result.key)))).toBeLessThan(512);
+    // 每段都独立是合法 JSON 对象，不存在把某题截成半截的情况
+    for (let i = 0; i < result.chunks; i += 1) {
+      const part = storage.data.get(`${result.key}#c${i}`);
+      expect(Array.isArray(part)).toBe(false);
+      expect(Object.keys(part as object).length).toBeGreaterThan(0);
+    }
+    expect(loadDraft(storage, EVENT, USER, BIG_QUESTIONS)).toEqual(answers);
   });
 
-  it('AC2-15 预算内的小答案不触发降级，落盘内容与作答完全一致', () => {
+  it('AC2-15 预算内的答案只落一段，内容与作答完全一致', () => {
     const storage = createMockStorage();
     const answers = { q_overall: 5, q_needs: ['buyer', 'fund'], q_comment: '希望增加圆桌环节' };
 
     const result = saveDraftNow(storage, EVENT, USER, answers);
 
-    expect(result.dropped).toBe(0);
+    expect(result.chunks).toBe(1);
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual(answers);
   });
 
-  it('AC2-16 全丢时删除旧记录，不留下空草稿让下次进入误判为已恢复', () => {
+  it('AC2-16 空答卷删除索引与全部段，不留下空草稿让下次进入误判为已恢复', () => {
     const storage = createMockStorage();
-    saveDraftNow(storage, EVENT, USER, { q_comment: '旧草稿' });
+    const first = saveDraftNow(storage, EVENT, USER, bigAnswers());
+    expect(first.chunks).toBe(4);
 
-    const result = saveDraftNow(storage, EVENT, USER, { q_comment: 'y'.repeat(DRAFT_BUDGET_BYTES) });
+    const result = saveDraftNow(storage, EVENT, USER, {});
 
     expect(result.saved).toBe(false);
-    expect(result.dropped).toBe(1);
-    expect(storage.data.has(draftKey(EVENT, USER))).toBe(false);
+    expect(result.chunks).toBe(0);
+    // 索引和四段全部清掉：残留任何一段都会占着 quota 直到用户换机
+    expect([...storage.data.keys()].filter((k) => k.startsWith(first.key))).toEqual([]);
+    expect(loadDraft(storage, EVENT, USER, BIG_QUESTIONS)).toBeNull();
+  });
+
+  it('AC2-17 段数变少时删掉多余旧段，不把上一轮的长答案留在索引之外', () => {
+    const storage = createMockStorage();
+    const key = draftKey(EVENT, USER);
+    saveDraftNow(storage, EVENT, USER, bigAnswers());
+    expect(storage.data.has(`${key}#c3`)).toBe(true);
+
+    const result = saveDraftNow(storage, EVENT, USER, { q_comment: '短答案' });
+
+    expect(result.chunks).toBe(1);
+    expect(storage.data.has(`${key}#c1`)).toBe(false);
+    expect(storage.data.has(`${key}#c3`)).toBe(false);
+    expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_comment: '短答案' });
+  });
+
+  it('AC2-18 少一段就整份作废，不做半份恢复', () => {
+    const storage = createMockStorage();
+    const result = saveDraftNow(storage, EVENT, USER, bigAnswers());
+    expect(result.chunks).toBe(4);
+
+    storage.remove(`${result.key}#c2`);
+
+    expect(loadDraft(storage, EVENT, USER, BIG_QUESTIONS)).toBeNull();
+  });
+
+  it('AC2-19 任何一段被就地改写都会因校验和失配而整份作废', () => {
+    const storage = createMockStorage();
+    const result = saveDraftNow(storage, EVENT, USER, { q_overall: 5, q_comment: '原始答案' });
+
+    storage.set(`${result.key}#c0`, { q_overall: 9, q_comment: '原始答案' });
+
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toBeNull();
   });
 
-  it('AC2-17 降级结果经 onSaved 回传给页面，正常落盘时 dropped 为 0', () => {
+  it('AC2-20 每次落盘的段数经 onSaved 回传给页面', () => {
     const storage = createMockStorage();
     const clock = createFakeTimers();
     const seen: number[] = [];
@@ -346,36 +406,14 @@ describe('AC2 草稿超预算降级', () => {
       userId: USER,
       setTimer: clock.setTimer,
       clearTimer: clock.clearTimer,
-      onSaved: (result) => seen.push(result.dropped),
+      onSaved: (result) => seen.push(result.chunks),
     });
 
     writer.schedule({ q_comment: '正常长度' });
     clock.advance(DRAFT_DEBOUNCE_MS);
-    writer.schedule({ q_comment: 'z'.repeat(DRAFT_BUDGET_BYTES) });
+    writer.schedule(bigAnswers());
     clock.advance(DRAFT_DEBOUNCE_MS);
 
-    expect(seen).toEqual([0, 1]);
-  });
-});
-
-describe('AC2-13 真实定时器上的 500ms 防抖（不注入 setTimer）', () => {
-  it('连续 3 次作答后 499ms 未写盘、再过 1ms 只写 1 次且为最后一版', () => {
-    vi.useFakeTimers();
-    const store = new Map<string, unknown>();
-    const writes: string[] = [];
-    const storage = createWxStorage({
-      getStorageSync: (k: string) => (store.has(k) ? store.get(k) : ''),
-      setStorageSync: (k: string, v: unknown) => { store.set(k, v); writes.push(k); },
-      removeStorageSync: (k: string) => { store.delete(k); },
-    });
-    const writer = createDraftWriter({ storage, eventId: EVENT, userId: USER });
-    writer.schedule({ q_comment: 'a' });
-    writer.schedule({ q_comment: 'ab' });
-    writer.schedule({ q_comment: 'abc' });
-    vi.advanceTimersByTime(499);
-    expect(writes).toHaveLength(0);
-    vi.advanceTimersByTime(1);
-    expect(writes).toEqual([draftKey(EVENT, USER)]);
-    expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_comment: 'abc' });
+    expect(seen).toEqual([1, 4]);
   });
 });

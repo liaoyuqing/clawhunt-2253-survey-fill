@@ -7,14 +7,17 @@ export interface DraftStorage {
   remove(key: string): void;
 }
 
-export interface DraftRecord {
+/** 索引记录：只存元信息，答案本体按段散在 c0…cn 里，单 key 体积永远远低于 wx 的上限。 */
+export interface DraftIndex {
   version: number;
   /** key schema 版本：摘要算法或段格式变化时递增，旧记录随之失配、旧草稿自动作废。 */
   schema: number;
   event_id: string;
   user_id: string;
-  answers: AnswerMap;
   saved_at: number;
+  /** 段数；读的时候遍历 c0…c{n-1} 合并，段数本身也参与校验。 */
+  chunks: number;
+  /** 合并后整份答案的校验和，任何一段被就地改写都会失配。 */
   checksum: number;
 }
 
@@ -27,11 +30,12 @@ export const KEY_SCHEMA_VERSION = 2;
 const MAX_TEXT = 2000, MAX_ARRAY = 50, MAX_ITEM = 200, MAX_ID = 64;
 
 /**
- * 单条草稿的字节预算。wx 的 setStorageSync 单条上限 1MB，整机 storage 只有 10MB 且要留给业务数据；
+ * 单个存储段的字节上限。wx 的 setStorageSync 单 key 上限 1MB、整机 10MB，这里取 32KB 留足余量。
  * 计长按 UTF-8 字节（中文一个字 3 字节），不按字符，否则中文答案会低估 3 倍。
- * 超预算时按「先丢最长答案」逐题降级，宁可少存几题，也不让写入因 quota 超限静默失败。
+ * 超过一段就再开一段（key 后缀 c0、c1…），而不是丢弃答案——草稿的语义是「重进后接着填」，
+ * 少一题就等于用户白填一次，宁可多占几个 key。
  */
-export const DRAFT_BUDGET_BYTES = 32768;
+export const DRAFT_CHUNK_BYTES = 32768;
 
 /**
  * key 里的两段都取自 query/登录态，属外部输入：只留字母数字与 -_，超长截断，
@@ -82,20 +86,48 @@ function checksum(text: string): number {
 
 export interface DraftSaveResult {
   key: string;
-  /** 因超出 DRAFT_BUDGET_CHARS 被丢弃的题数；0 表示整份答案完整落盘。 */
-  dropped: number;
-  /** 丢弃后仍有答案才写盘；全部丢弃时删掉旧记录，避免留下一份空草稿。 */
+  /** 本次写出的段数；删旧记录时为 0。 */
+  chunks: number;
+  /** 是否写成功；空答卷时删除旧记录并返回 false，避免下次进入误判为「已恢复」。 */
   saved: boolean;
 }
 
-function buildRecord(eventId: string, userId: string, answers: AnswerMap, now: number): DraftRecord {
+/** 段 key：索引 key 加 c<序号> 后缀。段序号在 key 里，读的时候不需要任何额外清单。 */
+function chunkKey(key: string, index: number): string {
+  return `${key}#c${index}`;
+}
+
+/**
+ * 按字节把答案切成若干段：逐题累加，超一段就开下一段。
+ * 切分单位是「整题」而不是「整串」，所以任何一段都能独立解析出若干完整答案，
+ * 不存在把某道题的 JSON 截断成半截、读回来变成垃圾的可能。
+ */
+function splitAnswers(answers: AnswerMap): AnswerMap[] {
+  const chunks: AnswerMap[] = [];
+  let current: AnswerMap = {};
+  let currentBytes = 2; // '{}'
+  for (const [k, v] of Object.entries(answers)) {
+    const piece = byteLen(JSON.stringify(k)) + valueBytes(v) + 2;
+    if (Object.keys(current).length > 0 && currentBytes + piece > DRAFT_CHUNK_BYTES) {
+      chunks.push(current);
+      current = {};
+      currentBytes = 2;
+    }
+    current[k] = v;
+    currentBytes += piece;
+  }
+  if (Object.keys(current).length > 0) chunks.push(current);
+  return chunks;
+}
+
+function buildIndex(eventId: string, userId: string, answers: AnswerMap, chunks: number, now: number): DraftIndex {
   return {
     version: DRAFT_VERSION,
     schema: KEY_SCHEMA_VERSION,
     event_id: safeSeg(eventId),
     user_id: safeSeg(userId),
-    answers,
     saved_at: now,
+    chunks,
     checksum: checksum(JSON.stringify(answers)),
   };
 }
@@ -113,35 +145,16 @@ function byteLen(text: string): number {
   return n;
 }
 
-function recordBytes(eventId: string, userId: string, answers: AnswerMap, now: number): number {
-  return byteLen(JSON.stringify(buildRecord(eventId, userId, answers, now)));
-}
 
 function valueBytes(value: AnswerValue): number {
   return byteLen(JSON.stringify(value));
 }
 
 /**
- * 超预算降级：每次丢掉当前最长的一题（文本题最先被牺牲），直到序列化长度回到预算以内或已无题可丢。
- * 丢弃是确定的（同长度按题号字典序），同一次作答在任何设备上截断结果一致。
+ * 立即写一次草稿（不防抖）：先按段写答案，再写索引。
+ * 顺序很重要——索引最后写，读的时候只要索引在位就说明各段已经落盘；
+ * 段数变化（比如上一轮 3 段、这一轮 2 段）时，把多出来的旧段删掉，不留残段。
  */
-function trimToBudget(
-  answers: AnswerMap,
-  eventId: string,
-  userId: string,
-  now: number,
-): { answers: AnswerMap; dropped: number } {
-  const kept: AnswerMap = { ...answers };
-  let dropped = 0;
-  while (Object.keys(kept).length > 0 && recordBytes(eventId, userId, kept, now) > DRAFT_BUDGET_BYTES) {
-    const victim = Object.keys(kept).sort((a, b) => valueBytes(kept[b]) - valueBytes(kept[a]) || (a < b ? -1 : 1))[0];
-    delete kept[victim];
-    dropped += 1;
-  }
-  return { answers: kept, dropped };
-}
-
-/** 立即写一次草稿（不防抖）。超预算时按最长答案降级，并把丢弃题数回传给调用方。 */
 export function saveDraftNow(
   storage: DraftStorage,
   eventId: string,
@@ -150,13 +163,17 @@ export function saveDraftNow(
   now: number = Date.now(),
 ): DraftSaveResult {
   const key = draftKey(eventId, userId);
-  const { answers: kept, dropped } = trimToBudget(answers, eventId, userId, now);
-  if (Object.keys(kept).length === 0) {
-    storage.remove(key);
-    return { key, dropped, saved: false };
+  const previous = readIndex(storage, key);
+  const chunks = splitAnswers(answers);
+  if (chunks.length === 0) {
+    removeAll(storage, key, previous ? previous.chunks : 0);
+    return { key, chunks: 0, saved: false };
   }
-  storage.set(key, buildRecord(eventId, userId, kept, now));
-  return { key, dropped, saved: true };
+  chunks.forEach((chunk, i) => storage.set(chunkKey(key, i), chunk));
+  storage.set(key, buildIndex(eventId, userId, answers, chunks.length, now));
+  // 上一轮段数更多时，尾部旧段会变成孤儿：不清掉的话它永远滞留在 storage 里占配额
+  for (let i = chunks.length; previous && i < previous.chunks; i++) storage.remove(chunkKey(key, i));
+  return { key, chunks: chunks.length, saved: true };
 }
 
 /**
@@ -220,32 +237,59 @@ export function sanitizeAnswers(raw: unknown, questions: SurveyQuestion[]): Answ
   return out;
 }
 
-/**
- * 读草稿；key、版本、归属、校验和任一不符，或清洗后为空，一律视为没有草稿。
- * 不对 key 加盐：草稿只在设备本地，加盐不增加本地防护强度，反而会让同一用户换设备后无法恢复。
- */
+/** 读索引并做三道校验（记录体版本、schema、归属）；任一不符返回 null。 */
+function readIndex(storage: DraftStorage, key: string): DraftIndex | null {
+  const raw = storage.get(key);
+  if (!isRecord(raw)) return null;
+  const index = raw as unknown as DraftIndex;
+  if (index.version !== DRAFT_VERSION) return null;
+  // 版本既写在 key 前缀里（旧版本 key 根本读不到这条记录），也写在记录体内：
+  // 两道独立判据，任一处对不上都当没有草稿，不做静默迁移。
+  if (index.schema !== KEY_SCHEMA_VERSION) return null;
+  if (typeof index.chunks !== 'number' || !Number.isInteger(index.chunks) || index.chunks <= 0) return null;
+  if (typeof index.checksum !== 'number') return null;
+  return index;
+}
+
+/** 把 c0…c{n-1} 逐个读出来合并；任何一段缺失或不是对象，整份草稿判为不可用（不做半份恢复）。 */
+function collectAnswers(storage: DraftStorage, key: string, chunks: number): AnswerMap | null {
+  const merged: AnswerMap = {};
+  for (let i = 0; i < chunks; i++) {
+    const part = storage.get(chunkKey(key, i));
+    if (!isRecord(part)) return null;
+    for (const [k, v] of Object.entries(part)) merged[k] = v as AnswerValue;
+  }
+  return merged;
+}
+
+/** 删除索引与全部段。 */
+function removeAll(storage: DraftStorage, key: string, chunks: number): void {
+  for (let i = 0; i < chunks; i++) storage.remove(chunkKey(key, i));
+  storage.remove(key);
+}
+
+/** 读草稿；索引、版本、归属、段完整性、校验和任一不符，或清洗后为空，一律视为没有草稿。 */
 export function loadDraft(
   storage: DraftStorage,
   eventId: string,
   userId: string,
   questions: SurveyQuestion[],
 ): AnswerMap | null {
-  const raw = storage.get(draftKey(eventId, userId));
-  if (!isRecord(raw)) return null;
-  const record = raw as unknown as DraftRecord;
-  if (record.version !== DRAFT_VERSION) return null;
-  // 版本既写在 key 前缀里（旧版本 key 根本读不到这条记录），也写在记录体内：
-  // 两道独立判据，任一处对不上都当没有草稿，不做静默迁移。
-  if (record.schema !== KEY_SCHEMA_VERSION) return null;
+  const key = draftKey(eventId, userId);
+  const index = readIndex(storage, key);
+  if (!index) return null;
   // 归属校验同样用清洗后的 id 比较：同一个非法 id 前后必须落到同一条记录
-  if (record.event_id !== safeSeg(eventId) || record.user_id !== safeSeg(userId)) return null;
-  if (!isRecord(record.answers)) return null;
-  if (record.checksum !== checksum(JSON.stringify(record.answers))) return null;
-  const answers = sanitizeAnswers(record.answers, questions);
+  if (index.event_id !== safeSeg(eventId) || index.user_id !== safeSeg(userId)) return null;
+  const merged = collectAnswers(storage, key, index.chunks);
+  if (!merged) return null;
+  if (index.checksum !== checksum(JSON.stringify(merged))) return null;
+  const answers = sanitizeAnswers(merged, questions);
   return Object.keys(answers).length > 0 ? answers : null;
 }
 
-/** 提交成功（或问卷已提交）后清除草稿。 */
+/** 提交成功（或问卷已提交）后清除草稿：索引与全部段一起删，不留孤儿段占配额。 */
 export function clearDraft(storage: DraftStorage, eventId: string, userId: string): void {
-  storage.remove(draftKey(eventId, userId));
+  const key = draftKey(eventId, userId);
+  const index = readIndex(storage, key);
+  removeAll(storage, key, index ? index.chunks : 0);
 }

@@ -128,9 +128,9 @@ Page({
       eventId: survey.event_id,
       userId: this.userId,
       onSaved: (result) => {
-        // 超预算时草稿只保留了一部分答案：必须让用户看见，否则「恢复后少了几题」会被当成丢稿
-        if (result.dropped > 0) {
-          this.setData({ draftSavedAt: `草稿过大，已只保留部分答案（本次丢弃 ${result.dropped} 题长文本）` });
+        // 分片后不再丢答案；段数只在排障时有用，写进 data 供日志页展示，不影响用户阅读
+        if (result.chunks > 1) {
+          this.setData({ draftSavedAt: `草稿较长，已分 ${result.chunks} 段保存` });
         }
       },
     });
