@@ -7,6 +7,7 @@ import {
   mapServerErrors,
   mergeErrors,
   parse422Body,
+  SERVER_MESSAGE_MAX,
   toErrorMap,
   toggleMulti,
   validateRequired,
@@ -176,5 +177,24 @@ describe('必填校验与滚动定位', () => {
     const errors = validateRequired(questions, { q_overall: 3 });
     expect(errors.map((e) => e.question_id)).toEqual(['q_topic', 'q_needs']);
     expect(firstErrorIndex(errors)).toBe(0);
+  });
+
+  it('AC4-6 服务端文案被清洗：标签/控制字符去掉、超长截断', () => {
+    const errors = parse422Body(questions, {
+      detail: [
+        { loc: ['body', 'answers', 'q_topic'], msg: '<img src=x onerror=alert(1)>议题\n非法' },
+        { loc: ['body', 'answers', 'q_comment'], msg: '长'.repeat(80) },
+      ],
+    });
+
+    expect(toErrorMap(errors).q_topic).toBe('img src=x onerror=alert(1) 议题 非法');
+    expect(toErrorMap(errors).q_comment).toHaveLength(SERVER_MESSAGE_MAX + 1);
+    expect(toErrorMap(errors).q_comment.endsWith('…')).toBe(true);
+  });
+
+  it('AC4-7 清洗后为空则回落固定文案，不渲染空串', () => {
+    const errors = parse422Body(questions, { detail: [{ loc: ['body', 'answers', 'q_topic'], msg: '<>\u0001  ' }] });
+
+    expect(toErrorMap(errors).q_topic).toBe('该题未通过服务端校验');
   });
 });

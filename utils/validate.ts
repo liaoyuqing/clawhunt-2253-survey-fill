@@ -4,6 +4,24 @@ import { isQuestionAnswered } from './progress';
 export const REQUIRED_MESSAGE = '此题为必答题';
 export const MAX_SELECT_MESSAGE = '已达到最多可选项数';
 
+/** 服务端文案长度上限：超出的截断，避免一条畸形响应把页面撑成通告板。 */
+export const SERVER_MESSAGE_MAX = 60;
+
+/**
+ * 服务端文案清洗：422 的 message/msg/detail 是远端输入，可能夹带标签、换行或超长串。
+ * WXML 的 {{}} 文本插值本身不解析 HTML，这里是第二道：去掉控制字符与 < >，压平空白，按字符截断。
+ * 清洗后为空则回落到调用方的固定文案，绝不把原始串直接渲染。
+ */
+export function sanitizeServerMessage(raw: string): string {
+  const flat = raw
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chars = Array.from(flat);
+  return chars.length > SERVER_MESSAGE_MAX ? chars.slice(0, SERVER_MESSAGE_MAX).join('') + '…' : flat;
+}
+
 /**
  * 多选选项是否应禁用：未选中且已达 max_select 上限。
  * 已选中的选项永远可点（否则无法反选）。
@@ -85,11 +103,13 @@ export function mapServerErrors(
     if (!item || typeof item !== 'object') continue;
     const id = item.question_id ?? item.questionId ?? item.id;
     if (typeof id !== 'string' || !known.has(id) || seen.has(id)) continue;
-    const message =
+    // 不遮蔽入参 raw：循环体里另起名字，避免读到列表本身
+    const rawText =
       (typeof item.message === 'string' && item.message) ||
       (typeof item.msg === 'string' && item.msg) ||
       (typeof item.detail === 'string' && item.detail) ||
-      '该题未通过服务端校验';
+      '';
+    const message = sanitizeServerMessage(rawText) || '该题未通过服务端校验';
     seen.add(id);
     out.push({ question_id: id, message });
   }
