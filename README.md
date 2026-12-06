@@ -61,8 +61,8 @@ npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检
 ```
  Test Files  4 passed (4)
       Tests  40 passed (40)
-   Start at  01:24:37
-   Duration  6.31s (transform 441ms, setup 0ms, collect 681ms, tests 59ms, environment 1ms, prepare 850ms)
+   Start at  01:39:16
+   Duration  7.61s (transform 372ms, setup 0ms, collect 554ms, tests 41ms, environment 1ms, prepare 854ms)
 ```
 
 `npm run typecheck` 无任何输出（0 error）。

@@ -42,8 +42,8 @@
  ✓ tests/submit.test.ts > 提交体构造 > clearError 只清掉指定题目的错误，其余保持不变
  Test Files  4 passed (4)
       Tests  40 passed (40)
-   Start at  01:24:37
-   Duration  6.31s (transform 441ms, setup 0ms, collect 681ms, tests 59ms, environment 1ms, prepare 850ms)
+   Start at  01:39:16
+   Duration  7.61s (transform 372ms, setup 0ms, collect 554ms, tests 41ms, environment 1ms, prepare 854ms)
 
 $ npm run typecheck
 > tsc --noEmit -p tsconfig.json
