@@ -110,16 +110,20 @@ export function parse422Body(questions: SurveyQuestion[], body: unknown): Questi
     candidates.push(...((b.detail as Record<string, unknown>).errors as unknown[]));
   }
   const known = knownIds(questions);
+  // 服务端 body 完全不可信：只接受 string 与有限数字，其余一律忽略，不做隐式 String 转换。
+  const text = (x: unknown): string | undefined => (typeof x === 'string' && x.length > 0 ? x : undefined);
   const normalized: RawServerError[] = candidates.map((item) => {
     if (!item || typeof item !== 'object') return {};
     const it = item as Record<string, unknown>;
-    const loc = Array.isArray(it.loc) ? (it.loc as unknown[]).map(String) : [];
+    const loc = Array.isArray(it.loc)
+      ? (it.loc as unknown[]).filter((x) => typeof x === 'string' || Number.isFinite(x)).map((x) => String(x))
+      : [];
     // 从后往前找属于本题问卷的题号：loc=['body','answers','q_topic','0'] 也能归到 q_topic
     const fromLoc = loc.length > 0 ? [...loc].reverse().find((x) => known.has(x)) : undefined;
     return {
-      question_id: (it.question_id as string) ?? (it.questionId as string) ?? (it.id as string) ?? fromLoc,
-      message: (it.message as string) ?? (it.msg as string),
-      detail: it.detail as string | undefined,
+      question_id: text(it.question_id) ?? text(it.questionId) ?? text(it.id) ?? fromLoc,
+      message: text(it.message) ?? text(it.msg),
+      detail: text(it.detail),
     };
   });
   return mapServerErrors(questions, normalized);

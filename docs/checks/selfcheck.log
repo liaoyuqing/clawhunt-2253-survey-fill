@@ -3,16 +3,16 @@
 [ok] 单元测试 (vitest run) (exit 0)
 
 
- ✓ tests/progress.test.ts (4 tests) 8ms
- ✓ tests/scroll.test.ts (6 tests) 11ms
- ✓ tests/validate.test.ts (15 tests) 22ms
- ✓ tests/submit.test.ts (9 tests) 15ms
- ✓ tests/draft.test.ts (15 tests) 33ms
+ ✓ tests/progress.test.ts (4 tests) 6ms
+ ✓ tests/scroll.test.ts (6 tests) 9ms
+ ✓ tests/validate.test.ts (15 tests) 16ms
+ ✓ tests/submit.test.ts (9 tests) 10ms
+ ✓ tests/draft.test.ts (15 tests) 26ms
 
  Test Files  5 passed (5)
       Tests  49 passed (49)
-   Start at  04:28:08
-   Duration  7.00s (transform 799ms, setup 0ms, collect 1.15s, tests 89ms, environment 2ms, prepare 1.24s)
+   Start at  05:06:49
+   Duration  7.93s (transform 471ms, setup 0ms, collect 730ms, tests 67ms, environment 1ms, prepare 895ms)
 
 [ok] 场景表 (scripts/ac-states.mts) (exit 0)
 === 状态视图（describeState） ===

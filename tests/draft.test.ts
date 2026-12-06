@@ -75,7 +75,10 @@ describe('AC2 草稿暂存与恢复', () => {
     const storage = createMockStorage();
     saveDraftNow(storage, EVENT, USER, { q_topic: 'supply' });
 
-    expect(draftKey(EVENT, USER)).toBe(`survey_draft:${EVENT.length}:${EVENT}:${USER.length}:${USER}`);
+    // key 里只有 event_id 明文，用户段是 8 位摘要，本地拷走后无法还原账号标识
+    expect(draftKey(EVENT, USER)).toBe(`survey_draft:${EVENT.length}:${EVENT}:` + draftKey(EVENT, USER).split(':').pop());
+    expect(draftKey(EVENT, USER).split(':').pop()).toMatch(/^[0-9a-f]{8}$/);
+    expect(draftKey(EVENT, USER)).not.toContain(USER);
     expect(loadDraft(storage, 'evt-demo-closed', USER, QUESTIONS)).toBeNull();
     expect(loadDraft(storage, EVENT, 'u-other', QUESTIONS)).toBeNull();
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_topic: 'supply' });
@@ -242,9 +245,10 @@ describe('draftKey 输入加固', () => {
     const a = draftKey('evt-demo-001', '../../etc/passwd');
     const b = draftKey('evt-demo-001', 'etcpasswd');
     expect(a).toBe(b);
-    expect(a).toBe('survey_draft:12:evt-demo-001:9:etcpasswd');
-    expect(a.slice('survey_draft:'.length).split(':')[1]).toBe('evt-demo-001');
-    expect(draftKey('x', '')).toBe('survey_draft:1:x:4:anon');
+    expect(a).toBe(b);
+    expect(a.startsWith('survey_draft:12:evt-demo-001:')).toBe(true);
+    expect(a.split(':')).toHaveLength(4); // survey_draft / 长度 / event_id / 摘要，摘要里不会再出现分隔符
+    expect(draftKey('x', '')).toBe(draftKey('x', '/'));
     // 长度前缀让边界可判定：字段里带分隔符也不会与另一段混淆
     expect(draftKey('a:b', 'c')).not.toBe(draftKey('a', 'b:c'));
   });
@@ -252,7 +256,10 @@ describe('draftKey 输入加固', () => {
   it('AC6-2 超长 user_id 截断到 64 后仍能正常存与取', () => {
     const longUser = '9'.repeat(200);
     const key = draftKey('evt-demo-001', longUser);
-    expect(key).toBe('survey_draft:12:evt-demo-001:64:' + '9'.repeat(64));
+    expect(key).toBe(draftKey('evt-demo-001', '9'.repeat(64)));
+    expect(key.split(':').pop()).toMatch(/^[0-9a-f]{8}$/);
+    // 截断发生在摘要之前：超长 id 与其前 64 位落到同一条草稿
+    expect(key).toBe(draftKey('evt-demo-001', '9'.repeat(64) + 'x'));
 
     const storage = createMockStorage();
     saveDraftNow(storage, 'evt-demo-001', longUser, { q_comment: '截断后仍可取回' });

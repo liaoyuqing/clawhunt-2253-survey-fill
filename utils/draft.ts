@@ -31,13 +31,23 @@ function safeSeg(value: unknown): string {
 }
 
 /**
- * key 同时含 event_id 与当前用户 id，避免同一设备多账号串稿。
- * 两段都带长度前缀：长度前缀让两段边界可判定，任何一段含分隔符都不会与另一段混淆。
+ * 用户段只落 8 位摘要：storage key 在设备上明文可读，
+ * 直接写 user_id 等于把账号标识摊在本地；摘要仍能区分同设备多账号，但不可反推。
+ */
+function userTag(userId: unknown): string {
+  const s = safeSeg(userId);
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * key = event_id 明文 + 用户摘要，避免同一设备多账号串稿。
+ * event_id 带长度前缀：段边界可判定，含分隔符也不会与摘要段混淆。
  */
 export function draftKey(eventId: string, userId: string): string {
   const e = safeSeg(eventId);
-  const u = safeSeg(userId);
-  return `survey_draft:${e.length}:${e}:${u.length}:${u}`;
+  return `survey_draft:${e.length}:${e}:${userTag(userId)}`;
 }
 
 /** 一次性 32 位校验和：不改动也校验不了密码学强度，只用于发现本地记录被就地改写。 */
