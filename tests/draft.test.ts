@@ -8,7 +8,6 @@ import {
   draftKey,
   loadDraft,
   saveDraftNow,
-  userTag,
 } from '../utils/draft';
 import { createDraftWriter } from '../utils/draft-writer';
 import { createFakeTimers, createMockStorage } from './helpers/mock-storage';
@@ -46,9 +45,7 @@ function withAnswers(answers: unknown) {
   return createMockStorage({
     [key]: {
       version: 1,
-      schema: 3,
-      event_tag: userTag(EVENT),
-      user_tag: userTag(USER),
+      schema: 4,
       saved_at: 0,
       chunks: 1,
       checksum: checksumOf(answers),
@@ -100,11 +97,10 @@ describe('AC2 草稿暂存与恢复', () => {
     const storage = createMockStorage();
     saveDraftNow(storage, EVENT, USER, { q_topic: 'supply' });
 
-    // key 里只有 event_id 明文，用户段是 16 位摘要，本地拷走后无法还原账号标识
-    expect(draftKey(EVENT, USER)).toBe(`survey_draft:v3:16:` + draftKey(EVENT, USER).split(':').slice(3).join(':'));
-    expect(draftKey(EVENT, USER).split(':').pop()).toMatch(/^[0-9a-f]{16}$/);
-    expect(draftKey(EVENT, USER)).not.toContain(EVENT);
-    expect(draftKey(EVENT, USER)).not.toContain(USER);
+    // 工单要求 key 含 event_id 与当前用户 id：两段都明文、都带长度前缀，便于按活动排查与清理
+    expect(draftKey(EVENT, USER).startsWith(`survey_draft:v4:${EVENT.length}:${EVENT}:`)).toBe(true);
+    expect(draftKey(EVENT, USER)).toContain(EVENT);
+    expect(draftKey(EVENT, USER)).toContain(USER);
     expect(loadDraft(storage, 'evt-demo-closed', USER, QUESTIONS)).toBeNull();
     expect(loadDraft(storage, EVENT, 'u-other', QUESTIONS)).toBeNull();
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_topic: 'supply' });
@@ -127,8 +123,6 @@ describe('AC2 草稿暂存与恢复', () => {
     const storage = createMockStorage({
       [draftKey(EVENT, USER)]: {
         version: 0,
-        event_tag: userTag(EVENT),
-        user_tag: userTag(USER),
         answers: { q_overall: 1 },
         saved_at: 0,
         checksum: checksumOf({ q_overall: 1 }),
@@ -244,9 +238,7 @@ describe('AC2 草稿暂存与恢复', () => {
     const key = draftKey(EVENT, USER);
     const index = {
       version: 1,
-      schema: 3,
-      event_tag: userTag(EVENT),
-      user_tag: userTag(USER),
+      schema: 4,
       saved_at: 0,
       chunks: 1,
       checksum: checksumOf({ q_comment: 'ab' }),
@@ -267,8 +259,8 @@ describe('draftKey 输入加固', () => {
     const b = draftKey('evt-demo-001', 'etcpasswd');
     expect(a).toBe(b);
     expect(a).toBe(b);
-    expect(a.startsWith('survey_draft:v3:16:')).toBe(true);
-    expect(a.split(':')).toHaveLength(6); // survey_draft / 版本 / 事件摘要长度 / 事件摘要 / 用户摘要长度 / 用户摘要
+    expect(a.startsWith(`survey_draft:v4:${'evt-demo-001'.length}:evt-demo-001:${'etcpasswd'.length}:`)).toBe(true);
+    expect(a.split(':')).toHaveLength(6); // survey_draft / 版本 / 事件长度 / event_id / 用户长度 / 用户 id
     expect(draftKey('x', '')).toBe(draftKey('x', '/'));
     // 长度前缀让边界可判定：字段里带分隔符也不会与另一段混淆
     expect(draftKey('a:b', 'c')).not.toBe(draftKey('a', 'b:c'));
@@ -278,8 +270,7 @@ describe('draftKey 输入加固', () => {
     const longUser = '9'.repeat(200);
     const key = draftKey('evt-demo-001', longUser);
     expect(key).toBe(draftKey('evt-demo-001', '9'.repeat(64)));
-    expect(key.split(':').pop()).toMatch(/^[0-9a-f]{16}$/);
-    // 截断发生在摘要之前：超长 id 与其前 64 位落到同一条草稿
+    expect(key.split(':').pop()).toBe('9'.repeat(64));
     expect(key).toBe(draftKey('evt-demo-001', '9'.repeat(64) + 'x'));
 
     const storage = createMockStorage();
@@ -294,7 +285,7 @@ describe('草稿 key 版本化', () => {
     const legacy = `survey_draft:${EVENT.length}:${EVENT}:0000000000000000`;
     // 旧格式（版本号不在前缀里）不可能是 draftKey 的产物
     expect(draftKey(EVENT, USER)).not.toBe(legacy);
-    expect(draftKey(EVENT, USER).startsWith('survey_draft:v3:')).toBe(true);
+    expect(draftKey(EVENT, USER).startsWith('survey_draft:v4:')).toBe(true);
   });
 
   it('AC2-22 记录体 schema 对不上时按没有草稿处理', () => {
@@ -419,17 +410,17 @@ describe('AC2 草稿分片存储', () => {
     expect(seen).toEqual([1, 4]);
   });
 
-  it('AC2-23 索引体只存摘要，本地拷走 storage 也读不出活动或账号标识', () => {
+  it('AC2-23 归属落在 key 上，索引体不重复存任何 id', () => {
     const storage = createMockStorage();
     saveDraftNow(storage, EVENT, USER, { q_overall: 4 }, 1_700_000_000_000);
     const key = draftKey(EVENT, USER);
-    const dumped = JSON.stringify([...storage.data.entries()]);
-    // 明文 id 不得出现在任何 key 或记录体里
-    expect(dumped).not.toContain(EVENT);
-    expect(dumped).not.toContain(USER);
-    // 但归属仍可判定：换一个用户或换一场活动，同一份 storage 读不到这条草稿
+    const body = JSON.stringify(storage.get(key));
+    // 索引体只有版本、时间、段数与校验和；id 只在 key 出现一次，不重复落盘
+    expect(body).not.toContain(EVENT);
+    expect(body).not.toContain(USER);
+    expect(JSON.parse(body).schema).toBe(4);
+    // 归属仍可判定：换用户或换活动，同一份 storage 读不到这条草稿
     expect(loadDraft(storage, EVENT, 'u-someone-else', QUESTIONS)).toBeNull();
     expect(loadDraft(storage, 'evt-demo-002', USER, QUESTIONS)).toBeNull();
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_overall: 4 });
-  });
-});
+  });});

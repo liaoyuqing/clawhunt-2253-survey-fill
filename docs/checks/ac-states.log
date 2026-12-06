@@ -8,13 +8,13 @@ AC1 | 题型 rating scale=nps | 0–10 共 11 个横向数字按钮，选中项�
 AC1 | 题型 text | t-textarea + 实时字数「已输入 N / M 字」 | 文本域回填 16 字，右下「已输入 16 / 200 字」 | docs/screenshots/05-type-text-counter.jpg
 AC1 | 顶部进度 | 「已答 N / 共 M 题」随作答递增 | 5 题全部作答后为「已答 5 / 共 5 题」，进度条 100% | docs/screenshots/01-type-rating-star5.jpg
 
-AC2 | 草稿写盘 | 作答后 500ms 防抖写 wx.setStorage，key 与索引体都只含 16 位摘要 | getStorageInfoSync().keys = ["demo_user_id","survey_draft:v3:16:5607ef10f7fff2dd:16:83e2210dfe6b2dc4"]，两个 key 与索引 JSON 里都搜不到 evt-demo-001 / u-demo-guest 明文；不注入定时器时 499ms 内 0 次写入、第 500ms 写入 1 次且为最后一版 | tests/draft.test.ts AC2-1/AC2-2/AC2-5/AC2-13（storage mock + 假定时器）
+AC2 | 草稿写盘 | 作答后 500ms 防抖写 wx.setStorage，key 含 event_id 与用户 id | getStorageInfoSync().keys = ["demo_user_id","survey_draft:v4:12:evt-demo-001:11:u-demo-guest"]，可直接按活动定位；索引 JSON 里只有版本、时间、段数与校验和；不注入定时器时 499ms 内 0 次写入、第 500ms 写入 1 次且为最后一版 | tests/draft.test.ts AC2-1/AC2-2/AC2-5/AC2-13（storage mock + 假定时器）
 AC2 | 草稿读回清洗（安全） | 被篡改的草稿逐题清洗：对象/非有限数/超长字符串/超长数组/题号超长一律丢弃，清洗后为空视为无草稿 | loadDraft 只保留合法项，对象与非有限数被丢弃，answers 被改成字符串/数组/null 时返回 null 不抛错 | tests/draft.test.ts AC2-8/AC2-9/AC2-10（storage mock）
 AC2 | 草稿按题目 schema 校验（安全） | 评分题塞字符串、单选塞非选项、多选超 max_select、NPS 塞 11 一律丢弃；记录被就地改写但校验和不变则整份作废 | 五条非法值只留下 q_comment='合法建议'；改一个字符的记录按无草稿处理（返回 null），校验和同步后恢复 | tests/draft.test.ts AC2-11/AC2-12（storage mock）
 AC2 | 退出再进入恢复 | 重新进入页面时已填答案全部回填，并提示已恢复 | 重开 evt-demo-001 后 answers 完整恢复，progress「已答 5 / 共 5 题」，footer「已恢复上次草稿」 | docs/screenshots/12-draft-restored.jpg
 AC2 | 提交成功清草稿 | 提交成功后 removeStorage，再次进入不再恢复旧答案 | 提交后 keys 只剩 ["demo_user_id"]，草稿 key 已被移除 | docs/screenshots/13-submit-success.jpg + tests/draft.test.ts AC2-3
 AC2 | 脏草稿兜底 | 版本或 key 不匹配时按无草稿处理 | loadDraft 返回 null，页面空白开始 | tests/draft.test.ts AC2-4
-AC2 | 草稿 key 输入加固（安全） | user_id/event_id 取自 query，含 `/`、`..` 或超长时清洗到字母数字与 -_ 并截断 64，空则 anon；key 为 survey_draft:v<schema>:<len>:<event 摘要>:<len>:<user 摘要> | draftKey('evt-demo-001','../../etc/passwd') === draftKey('evt-demo-001','etcpasswd') = 'survey_draft:v3:16:5607ef10f7fff2dd:16:a5738fe316e26242'；200 字符串截断到 64 后仍能存取 | tests/draft.test.ts AC6-1/AC6-2（storage mock）
+AC2 | 草稿 key 输入加固（安全） | user_id/event_id 取自 query，含 `/`、`..` 或超长时清洗到字母数字与 -_ 并截断 64，空则 anon；key 为 survey_draft:v<schema>:<len>:<event_id>:<len>:<user_id> | draftKey('evt-demo-001','../../etc/passwd') === draftKey('evt-demo-001','etcpasswd') = 'survey_draft:v4:12:evt-demo-001:9:etcpasswd'；200 字符串截断到 64 后仍能存取 | tests/draft.test.ts AC6-1/AC6-2（storage mock）
 
 AC3 | 多选上限禁用 | 达到 max_select=2 后未选中项 disabled，已选中项仍可反选 | 已选 2 项时「供应商匹配」「园区落地政策」灰化不可点，已选项仍可点掉 | docs/screenshots/04-type-multi-limit.jpg + tests/validate.test.ts AC3-1/AC3-2
 AC3 | 超限点击回退 | 第 3 项点击不新增，返回原集合并触发 overflow 提示 | toggleMulti 返回原集合；组件 triggerEvent('overflow',{max:2}) | tests/validate.test.ts AC3-3

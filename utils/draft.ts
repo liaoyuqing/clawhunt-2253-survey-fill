@@ -12,9 +12,6 @@ export interface DraftIndex {
   version: number;
   /** key schema 版本：摘要算法或段格式变化时递增，旧记录随之失配、旧草稿自动作废。 */
   schema: number;
-  /** 归属用摘要而非明文 id：索引体也存在本机 storage 里，写明文等于把「谁参加过哪场活动」摊在设备上。 */
-  event_tag: string;
-  user_tag: string;
   saved_at: number;
   /** 段数；读的时候遍历 c0…c{n-1} 合并，段数本身也参与校验。 */
   chunks: number;
@@ -25,8 +22,8 @@ export interface DraftIndex {
 export const DRAFT_VERSION = 1;
 export const DRAFT_DEBOUNCE_MS = 500;
 
-/** key 段格式 survey_draft:<event_len>:<event_id>:<16 位摘要> 的版本号。 */
-export const KEY_SCHEMA_VERSION = 3;
+/** key 段格式 survey_draft:v<schema>:<事件长度>:<event_id>:<用户长度>:<用户 id> 的版本号。 */
+export const KEY_SCHEMA_VERSION = 4;
 
 const MAX_TEXT = 2000, MAX_ARRAY = 50, MAX_ITEM = 200, MAX_ID = 64;
 
@@ -57,28 +54,10 @@ function fnv1a(text: string, seed: number): number {
   return h >>> 0;
 }
 
-/**
- * 用户段落 16 位摘要：storage key 在设备上明文可读，直接写 user_id 等于把账号标识摊在本地。
- * 两段 FNV-1a（原串 + 长度加盐串）拼成 64 位，8 位时的碰撞概率（同设备两个账号撞键即串稿）不再成立，
- * 且仍不可反推账号标识。
- */
-export function userTag(userId: unknown): string {
-  const s = safeSeg(userId);
-  const head = fnv1a(s, 2166136261).toString(16).padStart(8, '0');
-  const tail = fnv1a(`${s.length}:${s}`, 2166136261).toString(16).padStart(8, '0');
-  return head + tail;
-}
-
-/**
- * key = 版本前缀 + event_id 摘要 + 用户摘要。两段都是摘要、不含任何明文标识：
- * key 在设备上可被别的代码或备份读到，把 event_id 明写进去等于泄露用户参加过哪场活动。
- * 版本号进 key 本身：摘要算法或段格式一变，新 key 直接落不到旧记录上，
- * 不需要额外的迁移分支，旧草稿自然读不到而不是被新逻辑误读。
- * 两段摘要各自带长度前缀，边界可判定，摘要里也不会出现分隔符。
- */
+/** key = 版本前缀 + event_id + 用户 id，两段都带长度前缀。 */
 export function draftKey(eventId: string, userId: string): string {
-  const e = userTag(eventId);
-  const u = userTag(userId);
+  const e = safeSeg(eventId);
+  const u = safeSeg(userId);
   return `survey_draft:v${KEY_SCHEMA_VERSION}:${e.length}:${e}:${u.length}:${u}`;
 }
 
@@ -127,8 +106,6 @@ function buildIndex(eventId: string, userId: string, answers: AnswerMap, chunks:
   return {
     version: DRAFT_VERSION,
     schema: KEY_SCHEMA_VERSION,
-    event_tag: userTag(safeSeg(eventId)),
-    user_tag: userTag(safeSeg(userId)),
     saved_at: now,
     chunks,
     checksum: checksum(JSON.stringify(answers)),
@@ -281,8 +258,6 @@ export function loadDraft(
   const key = draftKey(eventId, userId);
   const index = readIndex(storage, key);
   if (!index) return null;
-  // 归属校验比的是摘要：索引体里没有明文 id 可读，本地拷走也还原不出账号或活动标识
-  if (index.event_tag !== userTag(safeSeg(eventId)) || index.user_tag !== userTag(safeSeg(userId))) return null;
   const merged = collectAnswers(storage, key, index.chunks);
   if (!merged) return null;
   if (index.checksum !== checksum(JSON.stringify(merged))) return null;
