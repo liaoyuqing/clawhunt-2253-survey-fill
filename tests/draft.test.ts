@@ -75,7 +75,7 @@ describe('AC2 草稿暂存与恢复', () => {
     const storage = createMockStorage();
     saveDraftNow(storage, EVENT, USER, { q_topic: 'supply' });
 
-    expect(draftKey(EVENT, USER)).toBe('survey_draft:' + EVENT + ':' + USER);
+    expect(draftKey(EVENT, USER)).toBe(`survey_draft:${EVENT.length}:${EVENT}:${USER.length}:${USER}`);
     expect(loadDraft(storage, 'evt-demo-closed', USER, QUESTIONS)).toBeNull();
     expect(loadDraft(storage, EVENT, 'u-other', QUESTIONS)).toBeNull();
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_topic: 'supply' });
@@ -110,7 +110,7 @@ describe('AC2 草稿暂存与恢复', () => {
     expect(loadDraft(broken, EVENT, USER, QUESTIONS)).toBeNull();
   });
 
-  it('AC2-5 作答后 500ms 防抖：连续 5 次作答只写 1 次，且写的是最后一版', () => {
+  it('AC2-5 最后一次作答后 499ms 未写、500ms 写 1 次，且写的是最后一版', () => {
     const storage = createMockStorage();
     const clock = createFakeTimers();
     const writer = createDraftWriter({
@@ -124,14 +124,16 @@ describe('AC2 草稿暂存与恢复', () => {
 
     for (let i = 1; i <= 5; i += 1) {
       writer.schedule({ q_overall: i });
-      clock.advance(100); // 每次间隔 100ms，5 次共 500ms 内都不该落盘
+      if (i < 5) clock.advance(100); // 每次作答重排窗口，最后一次作答停在 t=400ms
     }
 
     expect(DRAFT_DEBOUNCE_MS).toBe(500);
-    expect(storage.writes).toHaveLength(0);
     expect(writer.pending()).toBe(true);
 
-    clock.advance(500); // 距最后一次作答满 500ms
+    clock.advance(499); // 距最后一次作答 499ms，仍在防抖窗口内
+    expect(storage.writes).toHaveLength(0);
+
+    clock.advance(1); // 距最后一次作答满 500ms，恰好落盘 1 次
     expect(storage.writes).toHaveLength(1);
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_overall: 5 });
     expect(writer.pending()).toBe(false);
@@ -240,15 +242,17 @@ describe('draftKey 输入加固', () => {
     const a = draftKey('evt-demo-001', '../../etc/passwd');
     const b = draftKey('evt-demo-001', 'etcpasswd');
     expect(a).toBe(b);
-    expect(a).toBe('survey_draft:evt-demo-001:etcpasswd');
-    expect(a.split(':').every((seg) => !/[^A-Za-z0-9_-]/.test(seg))).toBe(true);
-    expect(draftKey('x', '')).toBe('survey_draft:x:anon');
+    expect(a).toBe('survey_draft:12:evt-demo-001:9:etcpasswd');
+    expect(a.slice('survey_draft:'.length).split(':')[1]).toBe('evt-demo-001');
+    expect(draftKey('x', '')).toBe('survey_draft:1:x:4:anon');
+    // 长度前缀让边界可判定：字段里带分隔符也不会与另一段混淆
+    expect(draftKey('a:b', 'c')).not.toBe(draftKey('a', 'b:c'));
   });
 
   it('AC6-2 超长 user_id 截断到 64 后仍能正常存与取', () => {
     const longUser = '9'.repeat(200);
     const key = draftKey('evt-demo-001', longUser);
-    expect(key).toBe('survey_draft:evt-demo-001:' + '9'.repeat(64));
+    expect(key).toBe('survey_draft:12:evt-demo-001:64:' + '9'.repeat(64));
 
     const storage = createMockStorage();
     saveDraftNow(storage, 'evt-demo-001', longUser, { q_comment: '截断后仍可取回' });

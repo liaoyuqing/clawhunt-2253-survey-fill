@@ -43,7 +43,7 @@
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-2 草稿 key 同时含 event_id 与用户 id，不同活动/不同用户互不串稿
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-3 提交成功后清除草稿，再次进入不再恢复旧答案
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-4 版本号或结构不匹配的脏草稿按无草稿处理
- ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-5 作答后 500ms 防抖：连续 5 次作答只写 1 次，且写的是最后一版
+ ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-5 最后一次作答后 499ms 未写、500ms 写 1 次，且写的是最后一版
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-6 flush 立即落盘（页面 onHide 场景），cancel 则放弃
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-7 wx 存储适配层把 getStorageSync 的空串归一成 undefined
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-8 被篡改的草稿逐题清洗：未知题号、对象与非有限数一律丢弃，只留合法值
@@ -56,10 +56,9 @@
  ✓ tests/draft.test.ts > AC2-13 真实定时器上的 500ms 防抖（不注入 setTimer） > 连续 3 次作答后 499ms 未写盘、再过 1ms 只写 1 次且为最后一版
 
  Test Files  5 passed (5)
-      Tests  49 passed (49)
-   Start at  04:03:04
-   Duration  14.17s (transform 847ms, setup 0ms, collect 1.30s, tests 114ms, environment 2ms, prepare 1.53s)
-
+ Tests  49 passed (49)
+ Start at  04:28:45
+ Duration  11.99s (transform 1.09s, setup 0ms, collect 1.76s, tests 139ms, environment 3ms, prepare 1.57s)
 
 ## 2) npm run typecheck -> tsc --noEmit -p tsconfig.json
 

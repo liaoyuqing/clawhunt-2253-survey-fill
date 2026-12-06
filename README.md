@@ -67,8 +67,8 @@ npm run selfcheck    # 单测 + 场景表，任一失败 exit 1（无需微信�
 ```
  Test Files  5 passed (5)
       Tests  49 passed (49)
-   Start at  04:03:04
-   Duration  14.17s (transform 847ms, setup 0ms, collect 1.30s, tests 114ms, environment 2ms, prepare 1.53s)
+   Start at  04:28:45
+   Duration  11.99s (transform 1.09s, setup 0ms, collect 1.76s, tests 139ms, environment 3ms, prepare 1.57s)
 ```
 
 `npm run typecheck` 无任何输出（0 error）。`npm run selfcheck` 两条均为 `[ok]`、exit 0，完整输出见 `docs/checks/selfcheck.log`。
@@ -77,7 +77,7 @@ npm run selfcheck    # 单测 + 场景表，任一失败 exit 1（无需微信�
 
 | 文件 | 条数 | 覆盖 |
 | --- | --- | --- |
-| `tests/draft.test.ts` | 15 | AC2：落盘/恢复、key 含 event+user 不串稿、提交后清除、脏草稿兜底、500ms 防抖只写一次、flush/cancel、wx 适配层、AC2-8…12 篡改草稿逐题清洗与校验和；AC6-1/6-2：key 路径分隔符清洗与超长截断 |
+| `tests/draft.test.ts` | 15 | AC2：落盘/恢复、key 含 event+user 且两段带长度前缀不串稿、提交后清除、脏草稿兜底、AC2-5 499/500ms 防抖边界、flush/cancel、wx 适配层、AC2-8…12 篡改草稿逐题清洗与校验和；AC6-1/6-2：key 路径分隔符清洗、长度前缀不碰撞与超长截断 |
 | `tests/validate.test.ts` | 15 | AC3：多选上限禁用与反选腾位（AC3-1…6）；AC4：422 标准体 / FastAPI `loc` 体（含 loc 下标反查）、脏数据丢弃、必填校验与 0 分算已答 |
 | `tests/submit.test.ts` | 9 | AC4：204 成功、422 带题号映射与首错题号、422 无题号不误标、非本问卷题号丢弃、网络异常；防重复点击；提交体只含已作答 |
 | `tests/progress.test.ts` | 4 | 进度计数：0/5、按题型计数（含 0 分与空白串）、5/5、`isAnswered` 边界 |
@@ -128,7 +128,7 @@ interface SurveyQuestion { id: string; title: string; type: 'single'|'multi'|'ra
 
 ## 关键实现说明
 
-1. **草稿 key 含 event_id 与用户 id**：`survey_draft:<event_id>:<user_id>`，同一台设备切换账号或多场活动不会串稿；记录里另存 `version`，结构升级后旧草稿自动作废。两段 id 都来自 query/登录态，属外部输入，先过 `safeSeg()` 只留字母数字与 `-` `_`、超长截断到 64 字符、空则退化为 `anon`，避免 `../../etc/passwd` 这类值进入 storage key 或把 key 撑爆。
+1. **草稿 key 含 event_id 与用户 id**：`survey_draft:<event_len>:<event_id>:<user_len>:<user_id>`，两段各带长度前缀，边界可判定，任一段含分隔符都不会与另一段混淆；同一台设备切换账号或多场活动不会串稿；记录里另存 `version`，结构升级后旧草稿自动作废。两段 id 都来自 query/登录态，属外部输入，先过 `safeSeg()` 只留字母数字与 `-` `_`、超长截断到 64 字符、空则退化为 `anon`，避免 `../../etc/passwd` 这类值进入 storage key 或把 key 撑爆。
 2. **草稿只存本题答案**，不含手机号/姓名等个人信息；读回时先验记录校验和，再按题目 schema 逐题清洗（评分须 0–5 / 0–10 整数，单选值须在选项集合内，多选须为合法选项且不超 `max_select`，文本不超 `max_length`，题号 1–64 字），任何一项不符即丢弃，清洗后为空视为无草稿；提交成功即 `clearDraft`，用户也可在小程序设置里清缓存。
 3. **草稿 key 不加盐**：草稿只在本机、值全部白名单过滤、提交即清除，加盐不增加本地防护强度，反而会让同一用户换设备后无法恢复。
 4. **500ms 防抖 + 离场兜底**：`utils/draft-writer.ts` 的 `createDraftWriter().schedule()` 合并窗口内连续作答；`onHide` / `onUnload` 调 `flush()`，保证在防抖窗口内退出也不丢稿。提交成功后 `clearDraft()` 并 `cancel()`。

@@ -16,7 +16,13 @@
     ]
   },
   "include": [
-    "miniprogram/**/*.ts",
+    "app.ts",
+    "pages/**/*.ts",
+    "components/**/*.ts",
+    "utils/**/*.ts",
+    "api/**/*.ts",
+    "mock/**/*.ts",
+    "typings/**/*.ts",
     "tests/**/*.ts"
   ]
 }

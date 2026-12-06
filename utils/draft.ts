@@ -30,9 +30,14 @@ function safeSeg(value: unknown): string {
   return cleaned || 'anon';
 }
 
-/** key 同时含 event_id 与当前用户 id，避免同一设备多账号串稿。 */
+/**
+ * key 同时含 event_id 与当前用户 id，避免同一设备多账号串稿。
+ * 两段都带长度前缀：长度前缀让两段边界可判定，任何一段含分隔符都不会与另一段混淆。
+ */
 export function draftKey(eventId: string, userId: string): string {
-  return `survey_draft:${safeSeg(eventId)}:${safeSeg(userId)}`;
+  const e = safeSeg(eventId);
+  const u = safeSeg(userId);
+  return `survey_draft:${e.length}:${e}:${u.length}:${u}`;
 }
 
 /** 一次性 32 位校验和：不改动也校验不了密码学强度，只用于发现本地记录被就地改写。 */

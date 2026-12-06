@@ -48,6 +48,7 @@ Page({
   userId: FALLBACK_USER_ID,
 
   demoMode: '',
+  scrollDeps: null as ScrollDeps | null,
 
   onLoad(query: Record<string, string | undefined>) {
     let eventId = query.event_id || '';
