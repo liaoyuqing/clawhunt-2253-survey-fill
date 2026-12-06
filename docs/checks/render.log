@@ -1,0 +1,27 @@
+﻿=== 题型分发（pages/survey/fill.wxml） ===
+type                      分支行                       渲染组件                      分支条件
+multi                     L63                       <q-multi>                 q.type === 'multi'
+rating                    L45                       <q-rating>                q.type === 'rating'
+single                    L54                       <q-single>                q.type === 'single'
+text                      L73                       <q-text>                  q.type === 'text'
+共 4 条题型分支，未被问卷覆盖：0
+
+=== 多选置灰（q_needs，max_select=2） ===
+option                    未选任何项                     已选 buyer+supplier
+buyer                     enabled                   enabled
+supplier                  enabled                   enabled
+fund                      enabled                   disabled
+park                      enabled                   disabled
+
+=== 阻塞分支（fill.wxml L5/L12/L18/L28） ===
+state                     命中分支                      title
+available                 L28 问卷正文                  （渲染问卷）
+not_eligible              L18 state-box             暂不可填写
+not_open                  L18 state-box             问卷尚未开放
+closed                    L18 state-box             问卷已结束
+submitted                 L18 state-box             已提交
+
+=== 错误态样式（components/shared.wxss） ===
+.q-item--error            已定义
+.q-error                  已定义
+err 绑定                    4 个题型组件均在 error 为真时挂 q-item--error

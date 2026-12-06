@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SurveyQuestion } from '../typings/survey';
 import {
+  DRAFT_BUDGET_BYTES,
   DRAFT_DEBOUNCE_MS,
   clearDraft,
   createWxStorage,
@@ -40,6 +41,7 @@ function withAnswers(answers: unknown) {
   return createMockStorage({
     [draftKey(EVENT, USER)]: {
       version: 1,
+      schema: 2,
       event_id: EVENT,
       user_id: USER,
       answers,
@@ -57,6 +59,18 @@ function checksumOf(value: unknown): number {
   return h >>> 0;
 }
 
+/** 与 utils/draft 内部同一算法（手算 UTF-8 字节），供降级用例断言实际占用量。 */
+function utf8Len(text: string): number {
+  let n = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) { n += 4; i += 1; }
+    else n += 3;
+  }
+  return n;
+}
 describe('AC2 草稿暂存与恢复', () => {
   it('AC2-1 作答后落盘，重新进入页面时能读回同一份答案', () => {
     const storage = createMockStorage();
@@ -75,9 +89,9 @@ describe('AC2 草稿暂存与恢复', () => {
     const storage = createMockStorage();
     saveDraftNow(storage, EVENT, USER, { q_topic: 'supply' });
 
-    // key 里只有 event_id 明文，用户段是 8 位摘要，本地拷走后无法还原账号标识
+    // key 里只有 event_id 明文，用户段是 16 位摘要，本地拷走后无法还原账号标识
     expect(draftKey(EVENT, USER)).toBe(`survey_draft:${EVENT.length}:${EVENT}:` + draftKey(EVENT, USER).split(':').pop());
-    expect(draftKey(EVENT, USER).split(':').pop()).toMatch(/^[0-9a-f]{8}$/);
+    expect(draftKey(EVENT, USER).split(':').pop()).toMatch(/^[0-9a-f]{16}$/);
     expect(draftKey(EVENT, USER)).not.toContain(USER);
     expect(loadDraft(storage, 'evt-demo-closed', USER, QUESTIONS)).toBeNull();
     expect(loadDraft(storage, EVENT, 'u-other', QUESTIONS)).toBeNull();
@@ -218,6 +232,7 @@ describe('AC2 草稿暂存与恢复', () => {
     const storage = createMockStorage({
       [key]: {
         version: 1,
+        schema: 2,
         event_id: EVENT,
         user_id: USER,
         answers: { q_comment: 'aa' },
@@ -230,6 +245,7 @@ describe('AC2 草稿暂存与恢复', () => {
 
     storage.data.set(key, {
       version: 1,
+      schema: 2,
       event_id: EVENT,
       user_id: USER,
       answers: { q_comment: 'ab' },
@@ -257,7 +273,7 @@ describe('draftKey 输入加固', () => {
     const longUser = '9'.repeat(200);
     const key = draftKey('evt-demo-001', longUser);
     expect(key).toBe(draftKey('evt-demo-001', '9'.repeat(64)));
-    expect(key.split(':').pop()).toMatch(/^[0-9a-f]{8}$/);
+    expect(key.split(':').pop()).toMatch(/^[0-9a-f]{16}$/);
     // 截断发生在摘要之前：超长 id 与其前 64 位落到同一条草稿
     expect(key).toBe(draftKey('evt-demo-001', '9'.repeat(64) + 'x'));
 
@@ -265,6 +281,63 @@ describe('draftKey 输入加固', () => {
     saveDraftNow(storage, 'evt-demo-001', longUser, { q_comment: '截断后仍可取回' });
     expect(loadDraft(storage, 'evt-demo-001', longUser, QUESTIONS)).toEqual({ q_comment: '截断后仍可取回' });
     expect(loadDraft(storage, 'evt-demo-001', '9'.repeat(64), QUESTIONS)).toEqual({ q_comment: '截断后仍可取回' });
+  });
+});
+
+describe('AC2 草稿超预算降级', () => {
+  it('AC2-14 单题超预算时，丢弃最长答案后仍能读回其余答案', () => {
+    const storage = createMockStorage();
+    const huge = 'x'.repeat(DRAFT_BUDGET_BYTES);
+    const result = saveDraftNow(storage, EVENT, USER, { q_comment: huge, q_overall: 5 });
+
+    expect(result.saved).toBe(true);
+    expect(result.dropped).toBe(1);
+    const restored = loadDraft(storage, EVENT, USER, QUESTIONS);
+    expect(restored).toEqual({ q_overall: 5 });
+    expect(utf8Len(JSON.stringify(storage.data.get(result.key)))).toBeLessThanOrEqual(DRAFT_BUDGET_BYTES);
+  });
+
+  it('AC2-15 预算内的小答案不触发降级，落盘内容与作答完全一致', () => {
+    const storage = createMockStorage();
+    const answers = { q_overall: 5, q_needs: ['buyer', 'fund'], q_comment: '希望增加圆桌环节' };
+
+    const result = saveDraftNow(storage, EVENT, USER, answers);
+
+    expect(result.dropped).toBe(0);
+    expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual(answers);
+  });
+
+  it('AC2-16 全丢时删除旧记录，不留下空草稿让下次进入误判为已恢复', () => {
+    const storage = createMockStorage();
+    saveDraftNow(storage, EVENT, USER, { q_comment: '旧草稿' });
+
+    const result = saveDraftNow(storage, EVENT, USER, { q_comment: 'y'.repeat(DRAFT_BUDGET_BYTES) });
+
+    expect(result.saved).toBe(false);
+    expect(result.dropped).toBe(1);
+    expect(storage.data.has(draftKey(EVENT, USER))).toBe(false);
+    expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toBeNull();
+  });
+
+  it('AC2-17 降级结果经 onSaved 回传给页面，正常落盘时 dropped 为 0', () => {
+    const storage = createMockStorage();
+    const clock = createFakeTimers();
+    const seen: number[] = [];
+    const writer = createDraftWriter({
+      storage,
+      eventId: EVENT,
+      userId: USER,
+      setTimer: clock.setTimer,
+      clearTimer: clock.clearTimer,
+      onSaved: (result) => seen.push(result.dropped),
+    });
+
+    writer.schedule({ q_comment: '正常长度' });
+    clock.advance(DRAFT_DEBOUNCE_MS);
+    writer.schedule({ q_comment: 'z'.repeat(DRAFT_BUDGET_BYTES) });
+    clock.advance(DRAFT_DEBOUNCE_MS);
+
+    expect(seen).toEqual([0, 1]);
   });
 });
 

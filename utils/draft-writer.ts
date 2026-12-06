@@ -1,5 +1,5 @@
 import type { AnswerMap } from '../typings/survey';
-import { DRAFT_DEBOUNCE_MS, saveDraftNow, type DraftStorage } from './draft';
+import { DRAFT_DEBOUNCE_MS, saveDraftNow, type DraftSaveResult, type DraftStorage } from './draft';
 
 export interface DraftWriter {
   /** 作答后调用；同一窗口内连续调用只落最后一次。 */
@@ -20,6 +20,8 @@ export interface DraftWriterOptions {
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
+  /** 每次真正落盘后回调一次：超预算被降级时由页面提示用户，而不是静默吞掉。 */
+  onSaved?: (result: DraftSaveResult) => void;
 }
 
 const DEFAULT_SET_TIMER = (fn: () => void, ms: number): unknown => setTimeout(fn, ms) as unknown;
@@ -38,8 +40,11 @@ export function createDraftWriter(options: DraftWriterOptions): DraftWriter {
   let handle: unknown = null;
   let lastAnswers: AnswerMap | null = null;
 
+  const { onSaved } = options;
+
   const write = (answers: AnswerMap) => {
-    saveDraftNow(storage, eventId, userId, answers, now());
+    const result = saveDraftNow(storage, eventId, userId, answers, now());
+    if (onSaved) onSaved(result);
     handle = null;
     lastAnswers = null;
   };

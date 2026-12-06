@@ -1,0 +1,11 @@
+# WXML 结构与绑定自检（node scripts/wxml-check.mts）
+
+components/q-multi/q-multi.wxml        标签   9  条件  3  绑定  1  组件 2
+components/q-rating/q-rating.wxml      标签  15  条件  4  绑定  2  组件 1
+components/q-single/q-single.wxml      标签   8  条件  2  绑定  1  组件 2
+components/q-text/q-text.wxml          标签   9  条件  2  绑定  1  组件 1
+pages/survey/fill.wxml                 标签  33  条件 11  绑定  7  组件 6
+
+题型覆盖 multi / rating / single / text → fill.wxml 分支齐全
+
+[ok] 5 个 WXML 全部通过

@@ -7,7 +7,9 @@
     "test": "vitest run",
     "test:reporter": "vitest run --reporter=verbose",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "selfcheck": "node scripts/selfcheck.mjs"
+    "selfcheck": "node scripts/selfcheck.mjs",
+    "wxml-check": "node node_modules/vite-node/vite-node.mjs scripts/wxml-check.mts",
+    "render-cases": "node node_modules/vite-node/vite-node.mjs scripts/render-cases.mts"
   },
   "devDependencies": {
     "miniprogram-api-typings": "^3.12.2",

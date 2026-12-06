@@ -123,11 +123,17 @@ Page({
 
         const restored = this.storage ? loadDraft(this.storage, survey.event_id, this.userId, survey.questions) : null;
         const answers: AnswerMap = { ...(restored ?? {}) };
-        this.writer = createDraftWriter({
-          storage: this.storage!,
-          eventId: survey.event_id,
-          userId: this.userId,
-        });
+    this.writer = createDraftWriter({
+      storage: this.storage!,
+      eventId: survey.event_id,
+      userId: this.userId,
+      onSaved: (result) => {
+        // 超预算时草稿只保留了一部分答案：必须让用户看见，否则「恢复后少了几题」会被当成丢稿
+        if (result.dropped > 0) {
+          this.setData({ draftSavedAt: `草稿过大，已只保留部分答案（本次丢弃 ${result.dropped} 题长文本）` });
+        }
+      },
+    });
 
         this.setData({ loading: false, survey, stateView, answers, draftSavedAt: restored ? '已恢复上次草稿' : '' }, () => {
           this.refreshProgress();
