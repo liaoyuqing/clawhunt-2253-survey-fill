@@ -17,7 +17,8 @@
 │   ├── q-text/     t-textarea + 实时字数
 │   └── shared.wxss 题头 / 必填标 / 红框红底错误态
 ├── utils/
-│   ├── draft.ts     草稿 key / 读写 / 500ms 防抖写入器（storage 与定时器可注入）
+│   ├── draft.ts     草稿 key / 校验和 / 读写清洗
+│   ├── draft-writer.ts 500ms 防抖写入器（storage 与定时器可注入）
 │   ├── progress.ts  「已答 N / 共 M 题」计数
 │   ├── validate.ts  必填校验、多选上限、422 解析与逐题错误映射
 │   ├── state.ts     五种 state 的文案与 X 月 X 日 格式化
@@ -61,8 +62,8 @@ npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检
 ```
  Test Files  4 passed (4)
       Tests  42 passed (42)
-   Start at  03:07:09
-   Duration  6.76s (transform 533ms, setup 0ms, collect 896ms, tests 72ms, environment 2ms, prepare 1.05s)
+   Start at  03:15:58
+   Duration  5.21s (transform 533ms, setup 0ms, collect 896ms, tests 72ms, environment 2ms, prepare 1.05s)
 ```
 
 `npm run typecheck` 无任何输出（0 error）。
@@ -124,7 +125,7 @@ interface SurveyQuestion { id: string; title: string; type: 'single'|'multi'|'ra
 1. **草稿 key 含 event_id 与用户 id**：`survey_draft:<event_id>:<user_id>`，同一台设备切换账号或多场活动不会串稿；记录里另存 `version`，结构升级后旧草稿自动作废。两段 id 都来自 query/登录态，属外部输入，先过 `safeSeg()` 只留字母数字与 `-` `_`、超长截断到 64 字符、空则退化为 `anon`，避免 `../../etc/passwd` 这类值进入 storage key 或把 key 撑爆。
 2. **草稿只存本题答案**，不含手机号/姓名等个人信息；读回时先验记录校验和，再按题目 schema 逐题清洗（评分须 0–5 / 0–10 整数，单选值须在选项集合内，多选须为合法选项且不超 `max_select`，文本不超 `max_length`，题号 1–64 字），任何一项不符即丢弃，清洗后为空视为无草稿；提交成功即 `clearDraft`，用户也可在小程序设置里清缓存。
 3. **草稿 key 不加盐**：草稿只在本机、值全部白名单过滤、提交即清除，加盐不增加本地防护强度，反而会让同一用户换设备后无法恢复。
-4. **500ms 防抖 + 离场兜底**：`createDraftWriter().schedule()` 合并窗口内连续作答；`onHide` / `onUnload` 调 `flush()`，保证在防抖窗口内退出也不丢稿。提交成功后 `clearDraft()` 并 `cancel()`。
+4. **500ms 防抖 + 离场兜底**：`utils/draft-writer.ts` 的 `createDraftWriter().schedule()` 合并窗口内连续作答；`onHide` / `onUnload` 调 `flush()`，保证在防抖窗口内退出也不丢稿。提交成功后 `clearDraft()` 并 `cancel()`。
 5. **多选上限**：`isOptionDisabled()` 只禁用「未选中且已达 `max_select`」的选项，已选项永远可点，否则无法反选；组件另有 `onChange` 兜底回退并 `triggerEvent('overflow')`。
 6. **422 逐题错误**：`reduceSubmitResult()` 把提交结果归约为 `success` / `invalid`（逐题文案 + 首错锚点）/ `error`（整体提示）。无题号或题号不属于本问卷时降级为整体提示，绝不误标到别的题。
 7. **滚动定位**：每个题型组件外层有 `<view id="q-{{q.id}}">` 锚点（组件内部节点 id 与页面锚点不在同一组件树，跨树 `#id` 选不到），页面用 `createSelectorQuery` 量位置后 `wx.pageScrollTo`。

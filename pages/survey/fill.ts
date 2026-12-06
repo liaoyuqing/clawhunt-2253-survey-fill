@@ -1,5 +1,6 @@
 import type { AnswerMap, AnswerValue, QuestionError, Survey } from '../../typings/survey';
-import { clearDraft, createDraftWriter, createWxStorage, loadDraft } from '../../utils/draft';
+import { clearDraft, createWxStorage, loadDraft } from '../../utils/draft';
+import { createDraftWriter } from '../../utils/draft-writer';
 import { buildProgress } from '../../utils/progress';
 import { toRenderErrors, validateRequired } from '../../utils/validate';
 import { describeState } from '../../utils/state';

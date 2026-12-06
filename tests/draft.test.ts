@@ -3,12 +3,12 @@ import type { SurveyQuestion } from '../typings/survey';
 import {
   DRAFT_DEBOUNCE_MS,
   clearDraft,
-  createDraftWriter,
   createWxStorage,
   draftKey,
   loadDraft,
   saveDraftNow,
 } from '../utils/draft';
+import { createDraftWriter } from '../utils/draft-writer';
 import { createFakeTimers, createMockStorage } from './helpers/mock-storage';
 
 const EVENT = 'evt-demo-001';
