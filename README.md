@@ -61,7 +61,8 @@ npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检
 ```
  Test Files  4 passed (4)
       Tests  34 passed (34)
-   Duration  17.42s (transform 1.15s, setup 0ms, collect 1.63s, tests 111ms, environment 6ms, prepare 4.08s)
+   Start at  00:36:46
+   Duration  6.80s (transform 467ms, setup 0ms, collect 702ms, tests 73ms, environment 1ms, prepare 993ms)
 ```
 
 `npm run typecheck` 无任何输出（0 error）。
@@ -70,8 +71,8 @@ npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检
 
 | 文件 | 条数 | 覆盖 |
 | --- | --- | --- |
-| `tests/draft.test.ts` | 9 | AC2：落盘/恢复、key 含 event+user 不串稿、提交后清除、脏草稿兜底、500ms 防抖只写一次、flush/cancel、wx 适配层 |
-| `tests/validate.test.ts` | 12 | AC3：多选上限禁用与反选腾位；AC4：422 标准体 / FastAPI `loc` 体、脏数据丢弃、必填校验与 0 分算已答 |
+| `tests/draft.test.ts` | 7 | AC2：落盘/恢复、key 含 event+user 不串稿、提交后清除、脏草稿兜底、500ms 防抖只写一次、flush/cancel、wx 适配层 |
+| `tests/validate.test.ts` | 14 | AC3：多选上限禁用与反选腾位；AC4：422 标准体 / FastAPI `loc` 体、脏数据丢弃、必填校验与 0 分算已答 |
 | `tests/submit.test.ts` | 9 | AC4：204 成功、422 带题号映射与锚点、422 无题号不误标、非本问卷题号丢弃、网络异常；防重复点击；提交体只含已作答 |
 | `tests/progress.test.ts` | 4 | 进度计数：0/5、按题型计数（含 0 分与空白串）、5/5、`isAnswered` 边界 |
 
