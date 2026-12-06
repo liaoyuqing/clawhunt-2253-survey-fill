@@ -1,4 +1,4 @@
-﻿=== 题型分发（pages/survey/fill.wxml） ===
+=== 题型分发（pages/survey/fill.wxml） ===
 type                      分支行                       渲染组件                      分支条件
 multi                     L63                       <q-multi>                 q.type === 'multi'
 rating                    L45                       <q-rating>                q.type === 'rating'
