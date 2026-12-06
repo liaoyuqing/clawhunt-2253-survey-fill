@@ -128,15 +128,15 @@ interface SurveyQuestion { id: string; title: string; type: 'single'|'multi'|'ra
 
 ## 关键实现说明
 
-1. **草稿 key 含 event_id 与用户 id**：`survey_draft:<event_len>:<event_id>:<user_len>:<user_id>`，两段各带长度前缀，边界可判定，任一段含分隔符都不会与另一段混淆；同一台设备切换账号或多场活动不会串稿；记录里另存 `version`，结构升级后旧草稿自动作废。两段 id 都来自 query/登录态，属外部输入，先过 `safeSeg()` 只留字母数字与 `-` `_`、超长截断到 64 字符、空则退化为 `anon`，避免 `../../etc/passwd` 这类值进入 storage key 或把 key 撑爆。
+1. **草稿 key 与索引体都只存摘要**：`survey_draft:v<schema>:<len>:<event 摘要>:<len>:<user 摘要>`，两段摘要各出 16 位十六进制、各带长度前缀，边界可判定；索引 JSON 里的归属字段同为摘要（`event_tag` / `user_tag`），本机 storage 拷走也读不出「谁参加过哪场活动」。同一台设备切换账号或多场活动仍不会串稿；`version` 与 `schema` 同时写进 key 前缀和记录体，任一处对不上都按无草稿处理。两段 id 都来自 query/登录态，属外部输入，先过 `safeSeg()` 只留字母数字与 `-` `_`、超长截断到 64 字符、空则退化为 `anon`，避免 `../../etc/passwd` 这类值进入 storage key 或把 key 撑爆。
 2. **草稿只存本题答案**，不含手机号/姓名等个人信息；读回时先验记录校验和，再按题目 schema 逐题清洗（评分须 0–5 / 0–10 整数，单选值须在选项集合内，多选须为合法选项且不超 `max_select`，文本不超 `max_length`，题号 1–64 字），任何一项不符即丢弃，清洗后为空视为无草稿；提交成功即 `clearDraft`，用户也可在小程序设置里清缓存。
-3. **草稿 key 不加盐**：草稿只在本机、值全部白名单过滤、提交即清除，加盐不增加本地防护强度，反而会让同一用户换设备后无法恢复。
+3. **摘要不加盐、也不当加密用**：16 位是两段 FNV-1a（原串 + 长度加盐串）拼接，唯一目的是让明文标识不落盘；它由 id 确定性算出，同一用户换设备仍能恢复草稿。方案不持有任何密钥，前端不做加密，服务端密钥一律只从环境变量读。
 4. **500ms 防抖 + 离场兜底**：`utils/draft-writer.ts` 的 `createDraftWriter().schedule()` 合并窗口内连续作答；`onHide` / `onUnload` 调 `flush()`，保证在防抖窗口内退出也不丢稿。提交成功后 `clearDraft()` 并 `cancel()`。
 5. **多选上限**：`isOptionDisabled()` 只禁用「未选中且已达 `max_select`」的选项，已选项永远可点，否则无法反选；组件另有 `onChange` 兜底回退并 `triggerEvent('overflow')`。
 6. **422 逐题错误**：`reduceSubmitResult()` 把提交结果归约为 `success` / `invalid`（逐题文案 + 首错锚点）/ `error`（整体提示）。无题号或题号不属于本问卷时降级为整体提示，绝不误标到别的题。
 7. **滚动定位走官方 API**：小程序没有 URL 锚点滚动，`utils/scroll.ts` 的 `toScrollDeps()` 把 `createSelectorQuery().select('#q-<id>').boundingClientRect()` 与 `selectViewport().scrollOffset()` 一起 `exec()` 成 Promise，在适配层把**视口坐标 + 当前滚动量**换算成页面绝对坐标（`pageTop`）；`scrollToQuestion()` 只做纯判断：目标已完整可见（`pageTop - scrollTop >= 12` 且下沿不越过 `viewportHeight - 24`）就不打断阅读，否则滚到 `pageTop - 12`（负值夹 0）。页面锚点 `<view id="q-{{q.id}}">` 在页面树里，组件内部节点 id 与它不在同一棵树，因此不能省掉这层包壳。
 8. **防重复点击**：`acquireSubmitLock()` 在 `submitting` 或已成功时直接丢弃，提交按钮同时绑 `loading` 与 `disabled`。
-9. **归属校验用清洗后的 id**：`loadDraft()` 比对 `record.event_id` / `record.user_id` 时同样走 `safeSeg()`，保证同一个非法 id 前后落到同一条记录。
+9. **归属校验比摘要**：`loadDraft()` 用 `userTag(safeSeg(id))` 重算摘要后与 `index.event_tag` / `index.user_tag` 比对，索引体里没有明文 id 可读；同一个非法 id 前后仍落到同一条记录。
 
 ## 截图清单（`docs/screenshots/`，模拟器 428×927）
 

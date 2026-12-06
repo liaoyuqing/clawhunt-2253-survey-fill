@@ -8,6 +8,7 @@ import {
   draftKey,
   loadDraft,
   saveDraftNow,
+  userTag,
 } from '../utils/draft';
 import { createDraftWriter } from '../utils/draft-writer';
 import { createFakeTimers, createMockStorage } from './helpers/mock-storage';
@@ -46,8 +47,8 @@ function withAnswers(answers: unknown) {
     [key]: {
       version: 1,
       schema: 3,
-      event_id: EVENT,
-      user_id: USER,
+      event_tag: userTag(EVENT),
+      user_tag: userTag(USER),
       saved_at: 0,
       chunks: 1,
       checksum: checksumOf(answers),
@@ -126,8 +127,8 @@ describe('AC2 草稿暂存与恢复', () => {
     const storage = createMockStorage({
       [draftKey(EVENT, USER)]: {
         version: 0,
-        event_id: EVENT,
-        user_id: USER,
+        event_tag: userTag(EVENT),
+        user_tag: userTag(USER),
         answers: { q_overall: 1 },
         saved_at: 0,
         checksum: checksumOf({ q_overall: 1 }),
@@ -244,8 +245,8 @@ describe('AC2 草稿暂存与恢复', () => {
     const index = {
       version: 1,
       schema: 3,
-      event_id: EVENT,
-      user_id: USER,
+      event_tag: userTag(EVENT),
+      user_tag: userTag(USER),
       saved_at: 0,
       chunks: 1,
       checksum: checksumOf({ q_comment: 'ab' }),
@@ -416,5 +417,19 @@ describe('AC2 草稿分片存储', () => {
     clock.advance(DRAFT_DEBOUNCE_MS);
 
     expect(seen).toEqual([1, 4]);
+  });
+
+  it('AC2-23 索引体只存摘要，本地拷走 storage 也读不出活动或账号标识', () => {
+    const storage = createMockStorage();
+    saveDraftNow(storage, EVENT, USER, { q_overall: 4 }, 1_700_000_000_000);
+    const key = draftKey(EVENT, USER);
+    const dumped = JSON.stringify([...storage.data.entries()]);
+    // 明文 id 不得出现在任何 key 或记录体里
+    expect(dumped).not.toContain(EVENT);
+    expect(dumped).not.toContain(USER);
+    // 但归属仍可判定：换一个用户或换一场活动，同一份 storage 读不到这条草稿
+    expect(loadDraft(storage, EVENT, 'u-someone-else', QUESTIONS)).toBeNull();
+    expect(loadDraft(storage, 'evt-demo-002', USER, QUESTIONS)).toBeNull();
+    expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_overall: 4 });
   });
 });

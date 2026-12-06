@@ -12,8 +12,9 @@ export interface DraftIndex {
   version: number;
   /** key schema 版本：摘要算法或段格式变化时递增，旧记录随之失配、旧草稿自动作废。 */
   schema: number;
-  event_id: string;
-  user_id: string;
+  /** 归属用摘要而非明文 id：索引体也存在本机 storage 里，写明文等于把「谁参加过哪场活动」摊在设备上。 */
+  event_tag: string;
+  user_tag: string;
   saved_at: number;
   /** 段数；读的时候遍历 c0…c{n-1} 合并，段数本身也参与校验。 */
   chunks: number;
@@ -61,7 +62,7 @@ function fnv1a(text: string, seed: number): number {
  * 两段 FNV-1a（原串 + 长度加盐串）拼成 64 位，8 位时的碰撞概率（同设备两个账号撞键即串稿）不再成立，
  * 且仍不可反推账号标识。
  */
-function userTag(userId: unknown): string {
+export function userTag(userId: unknown): string {
   const s = safeSeg(userId);
   const head = fnv1a(s, 2166136261).toString(16).padStart(8, '0');
   const tail = fnv1a(`${s.length}:${s}`, 2166136261).toString(16).padStart(8, '0');
@@ -126,8 +127,8 @@ function buildIndex(eventId: string, userId: string, answers: AnswerMap, chunks:
   return {
     version: DRAFT_VERSION,
     schema: KEY_SCHEMA_VERSION,
-    event_id: safeSeg(eventId),
-    user_id: safeSeg(userId),
+    event_tag: userTag(safeSeg(eventId)),
+    user_tag: userTag(safeSeg(userId)),
     saved_at: now,
     chunks,
     checksum: checksum(JSON.stringify(answers)),
@@ -280,8 +281,8 @@ export function loadDraft(
   const key = draftKey(eventId, userId);
   const index = readIndex(storage, key);
   if (!index) return null;
-  // 归属校验同样用清洗后的 id 比较：同一个非法 id 前后必须落到同一条记录
-  if (index.event_id !== safeSeg(eventId) || index.user_id !== safeSeg(userId)) return null;
+  // 归属校验比的是摘要：索引体里没有明文 id 可读，本地拷走也还原不出账号或活动标识
+  if (index.event_tag !== userTag(safeSeg(eventId)) || index.user_tag !== userTag(safeSeg(userId))) return null;
   const merged = collectAnswers(storage, key, index.chunks);
   if (!merged) return null;
   if (index.checksum !== checksum(JSON.stringify(merged))) return null;
