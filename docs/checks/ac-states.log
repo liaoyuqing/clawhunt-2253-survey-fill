@@ -22,7 +22,7 @@ AC3 | 反选腾位 | 反选一项后之前禁用的选项重新可用 | 反选�
 AC3 | loc 内反查题号 | loc 里带数组下标时仍能找回属于本问卷的题号，未知题号丢弃 | ['body','answers','q_topic','0'] 与 ['body','answers',0,'q_topic'] 都归到 q_topic；['body','answers','nope','0'] 返回空 | tests/validate.test.ts AC3-6
 
 AC4 | 422 逐题标红 | 服务端 422 的逐题错误映射到对应题目并标红 | q_topic 与 q_needs 两题红框红底 + 逐题文案「该议题场次已满，请改选其他方向」「资源对接最多选择 2 项」，q_overall/q_recommend/q_comment 为空串不误标 | docs/screenshots/10-422-per-question-errors.jpg
-AC4 | 首错滚动定位 | 标红后滚动到第一道错题 | toScrollDeps 用 createSelectorQuery 同时量题目位置与 selectViewport().scrollOffset()，scrollToQuestion 后 pageScrollTo；截图视图停在 q_topic | docs/screenshots/10-422-per-question-errors.jpg + tests/scroll.test.ts AC4-11…AC4-15
+AC4 | 首错滚动定位 | 标红后滚动到第一道错题；目标已完整可见则不打断阅读 | toScrollDeps 用 createSelectorQuery 一次 exec 同时量 rect 与 selectViewport().scrollOffset()，在适配层换算成页面绝对坐标 pageTop；scrollToQuestion 仅在未完整可见时 pageScrollTo 到 pageTop-12（负值夹 0）；截图视图停在 q_topic | docs/screenshots/10-422-per-question-errors.jpg + tests/scroll.test.ts AC4-14…AC4-19
 AC4 | 422 体解析兼容 | {errors}/[{detail}]/{detail:{errors}}/FastAPI {detail:[{loc,msg}]} 均能取到题号 | 四种形态各自映射正确；loc 从后往前找属于本问卷的题号，跳过下标 | tests/validate.test.ts AC4-1/AC4-2
 AC4 | 脏错误不误标 | 未知题号 / 重复题号 / 非本问卷题号一律丢弃 | 丢弃后 errors 为空，降级为整体提示 submitError | tests/validate.test.ts AC4-3 + tests/submit.test.ts AC4-8/AC4-9
 AC4 | 防重复点击 | 提交中再次点击被丢弃 | acquireSubmitLock({submitting:true}) = false，按钮 loading + disabled | tests/submit.test.ts 防重复点击

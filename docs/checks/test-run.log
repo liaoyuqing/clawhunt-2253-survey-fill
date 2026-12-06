@@ -5,16 +5,16 @@
 命令：npm test   结果：exit 0
 
 
-
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 未作答时为 0 / 5
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 按题型分别计数（评分 0 分、多选数组、文本空白）
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 全部作答时为 5 / 5
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > isAnswered 对各类空值返回 false
- ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-11 命中题目：pageScrollTo 收到位置并返回 true
- ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-12 元素不存在：不滚动、返回 false
- ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-13 位置为负：夹到 0 再滚动
- ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-14 toScrollDeps 走真 API：selector 带 #q- 前缀，viewport.scrollTop 计入最终位置
- ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-15 量不到元素（rect 为 null）：返回 false 且不滚动
+ ✓ tests/scroll.test.ts > AC4 滚动定位：量绝对坐标 + 已可见不打断 > AC4-14 适配层把视口坐标换算成页面绝对坐标，selector 为 #q-<id>
+ ✓ tests/scroll.test.ts > AC4 滚动定位：量绝对坐标 + 已可见不打断 > AC4-15 已完整可见：不滚动、返回 false
+ ✓ tests/scroll.test.ts > AC4 滚动定位：量绝对坐标 + 已可见不打断 > AC4-16 元素在视口下方：滚到 pageTop - ANCHOR_OFFSET
+ ✓ tests/scroll.test.ts > AC4 滚动定位：量绝对坐标 + 已可见不打断 > AC4-17 目标在页面顶部以内：夹到 0
+ ✓ tests/scroll.test.ts > AC4 滚动定位：量绝对坐标 + 已可见不打断 > AC4-18 量不到元素：返回 false 且不滚动
+ ✓ tests/scroll.test.ts > AC4 滚动定位：量绝对坐标 + 已可见不打断 > AC4-19 元素高过视口：仍滚到首部，不被可见判定短路
  ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-1 未达上限时所有选项可选
  ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-2 选满 2 项后，未选中项全部禁用，已选中项仍可反选
  ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-3 点击第 3 项时 toggleMulti 不新增，返回原集合
@@ -56,9 +56,9 @@
  ✓ tests/draft.test.ts > AC2-13 真实定时器上的 500ms 防抖（不注入 setTimer） > 连续 3 次作答后 499ms 未写盘、再过 1ms 只写 1 次且为最后一版
 
  Test Files  5 passed (5)
-      Tests  48 passed (48)
-   Start at  03:31:48
-   Duration  8.81s (transform 627ms, setup 0ms, collect 961ms, tests 78ms, environment 2ms, prepare 1.04s)
+      Tests  49 passed (49)
+   Start at  04:03:04
+   Duration  14.17s (transform 847ms, setup 0ms, collect 1.30s, tests 114ms, environment 2ms, prepare 1.53s)
 
 
 ## 2) npm run typecheck -> tsc --noEmit -p tsconfig.json

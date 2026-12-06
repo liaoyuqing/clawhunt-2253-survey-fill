@@ -1,36 +1,21 @@
-import { describe, expect, it, vi } from 'vitest';
-import { scrollToQuestion, toScrollDeps } from '../utils/scroll';
+import { describe, expect, it } from 'vitest';
+import { ANCHOR_OFFSET, scrollToQuestion, toScrollDeps, type ScrollMetrics } from '../utils/scroll';
 
-describe('AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo', () => {
-  it('AC4-11 命中题目：pageScrollTo 收到位置并返回 true', async () => {
-    const calls: number[] = [];
-    const ok = await scrollToQuestion(
-      { query: async () => ({ top: 336 }), pageScrollTo: (o) => calls.push(o.scrollTop) },
-      'q_topic',
-    );
-    expect(ok).toBe(true);
-    expect(calls).toEqual([336]);
-  });
+const metrics = (pageTop: number, scrollTop: number, height: number, viewportHeight = 800): ScrollMetrics => ({
+  pageTop,
+  height,
+  scrollTop,
+  viewportHeight,
+});
 
-  it('AC4-12 元素不存在：不滚动、返回 false', async () => {
-    const calls: number[] = [];
-    const ok = await scrollToQuestion(
-      { query: async () => null, pageScrollTo: (o) => calls.push(o.scrollTop) },
-      'q_topic',
-    );
-    expect(ok).toBe(false);
-    expect(calls).toEqual([]);
-  });
+const record = () => {
+  const calls: number[] = [];
+  return { calls, pageScrollTo: (o: { scrollTop: number }) => calls.push(o.scrollTop) };
+};
 
-  it('AC4-13 位置为负：夹到 0 再滚动', async () => {
-    const calls: number[] = [];
-    await scrollToQuestion({ query: async () => ({ top: -42 }), pageScrollTo: (o) => calls.push(o.scrollTop) }, 'q_nps');
-    expect(calls).toEqual([0]);
-  });
-
-  it('AC4-14 toScrollDeps 走真 API：selector 带 #q- 前缀，viewport.scrollTop 计入最终位置', async () => {
+describe('AC4 滚动定位：量绝对坐标 + 已可见不打断', () => {
+  it('AC4-14 适配层把视口坐标换算成页面绝对坐标，selector 为 #q-<id>', async () => {
     const seen: string[] = [];
-    let scrolled = -1;
     const deps = toScrollDeps({
       createSelectorQuery: () => ({
         select: (s: string) => {
@@ -38,26 +23,49 @@ describe('AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo', () =
           return { boundingClientRect: () => undefined };
         },
         selectViewport: () => ({ scrollOffset: () => undefined }),
-        exec: (cb: (res: any[]) => void) => cb([{ top: 120 }, { scrollTop: 400 }]),
+        exec: (cb: (res: any[]) => void) => cb([{ top: 120, height: 90 }, { scrollTop: 400 }]),
       }),
-      pageScrollTo: (o: { scrollTop: number }) => { scrolled = o.scrollTop; },
+      getWindowInfo: () => ({ windowHeight: 800 }),
+      pageScrollTo: () => undefined,
     });
-    expect(await scrollToQuestion(deps, 'q_topic')).toBe(true);
+    const m = await deps.measure('#q-q_topic');
     expect(seen).toEqual(['#q-q_topic']);
-    expect(scrolled).toBe(520);
+    expect(m).toEqual({ pageTop: 520, height: 90, scrollTop: 400, viewportHeight: 800 });
   });
 
-  it('AC4-15 量不到元素（rect 为 null）：返回 false 且不滚动', async () => {
-    let scrolled = false;
-    const deps = toScrollDeps({
-      createSelectorQuery: () => ({
-        select: () => ({ boundingClientRect: () => undefined }),
-        selectViewport: () => ({ scrollOffset: () => undefined }),
-        exec: (cb: (res: any[]) => void) => cb([null, { scrollTop: 0 }]),
-      }),
-      pageScrollTo: () => { scrolled = true; },
-    });
-    expect(await scrollToQuestion(deps, 'q_topic')).toBe(false);
-    expect(scrolled).toBe(false);
+  it('AC4-15 已完整可见：不滚动、返回 false', async () => {
+    const r = record();
+    const ok = await scrollToQuestion({ measure: async () => metrics(220, 200, 100), pageScrollTo: r.pageScrollTo }, 'q_topic');
+    expect(ok).toBe(false);
+    expect(r.calls).toEqual([]);
+  });
+
+  it('AC4-16 元素在视口下方：滚到 pageTop - ANCHOR_OFFSET', async () => {
+    const r = record();
+    const ok = await scrollToQuestion({ measure: async () => metrics(1200, 0, 100), pageScrollTo: r.pageScrollTo }, 'q_needs');
+    expect(ok).toBe(true);
+    expect(r.calls).toEqual([1188]);
+  });
+
+  it('AC4-17 目标在页面顶部以内：夹到 0', async () => {
+    const r = record();
+    const ok = await scrollToQuestion({ measure: async () => metrics(5, 0, 100), pageScrollTo: r.pageScrollTo }, 'q_overall');
+    expect(ok).toBe(true);
+    expect(r.calls).toEqual([0]);
+  });
+
+  it('AC4-18 量不到元素：返回 false 且不滚动', async () => {
+    const r = record();
+    const ok = await scrollToQuestion({ measure: async () => null, pageScrollTo: r.pageScrollTo }, 'q_topic');
+    expect(ok).toBe(false);
+    expect(r.calls).toEqual([]);
+  });
+
+  it('AC4-19 元素高过视口：仍滚到首部，不被可见判定短路', async () => {
+    const r = record();
+    const ok = await scrollToQuestion({ measure: async () => metrics(1200, 0, 900), pageScrollTo: r.pageScrollTo }, 'q_comment');
+    expect(ANCHOR_OFFSET).toBe(12);
+    expect(ok).toBe(true);
+    expect(r.calls).toEqual([1188]);
   });
 });
