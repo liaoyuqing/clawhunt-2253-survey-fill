@@ -13,6 +13,13 @@ import { createFakeTimers, createMockStorage } from './helpers/mock-storage';
 const EVENT = 'evt-demo-001';
 const USER = 'u-demo-7f3a';
 
+/** 构造一份结构合法但 answers 被篡改的草稿。 */
+function withAnswers(answers: unknown) {
+  return createMockStorage({
+    [draftKey(EVENT, USER)]: { version: 1, event_id: EVENT, user_id: USER, answers, saved_at: 0 },
+  });
+}
+
 describe('AC2 草稿暂存与恢复', () => {
   it('AC2-1 作答后落盘，重新进入页面时能读回同一份答案', () => {
     const storage = createMockStorage();
@@ -122,5 +129,26 @@ describe('AC2 草稿暂存与恢复', () => {
     expect(storage.get('missing')).toBeUndefined();
     expect(storage.get('empty')).toBeUndefined();
     expect(storage.get('value')).toEqual({ v: 1 });
+  });
+
+  it('AC2-8 被篡改的草稿逐字段清洗：只保留合法值，对象与非有限数一律丢弃', () => {
+    const restored = loadDraft(withAnswers({ q1: { evil: 1 }, q2: 'ok', q3: 1e999 }), EVENT, USER);
+
+    expect(restored).toEqual({ q2: 'ok' });
+    expect(restored).not.toHaveProperty('q1');
+    expect(restored).not.toHaveProperty('q3');
+  });
+
+  it('AC2-9 超长字符串与超长数组不进入答案，其余字段照常恢复', () => {
+    const storage = withAnswers({ q1: 'x'.repeat(2001), q2: new Array(51).fill('a'), q3: 'ok' });
+
+    expect(loadDraft(storage, EVENT, USER)).toEqual({ q3: 'ok' });
+  });
+
+  it('AC2-10 answers 被改成字符串 / 数组 / null 时按无草稿处理，不抛错', () => {
+    for (const answers of ['oops', ['q1'], null]) {
+      expect(() => loadDraft(withAnswers(answers), EVENT, USER)).not.toThrow();
+      expect(loadDraft(withAnswers(answers), EVENT, USER)).toBeNull();
+    }
   });
 });

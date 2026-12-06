@@ -1,9 +1,6 @@
 # 测试与类型检查完整输出（Node v26.13.1 / npm 11.20.0）
 
-## $ npm test
-
-> clawhunt-2253-survey-fill@1.0.0 test
-> vitest run
+## $ npx vitest run --reporter=verbose
 
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 未作答时为 0 / 5
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 按题型分别计数（评分 0 分、多选数组、文本空白）
@@ -30,6 +27,9 @@
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-5 作答后 500ms 防抖：连续 5 次作答只写 1 次，且写的是最后一版
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-6 flush 立即落盘（页面 onHide 场景），cancel 则放弃
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-7 wx 存储适配层把 getStorageSync 的空串归一成 undefined
+ ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-8 被篡改的草稿逐字段清洗：只保留合法值，对象与非有限数一律丢弃
+ ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-9 超长字符串与超长数组不进入答案，其余字段照常恢复
+ ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-10 answers 被改成字符串 / 数组 / null 时按无草稿处理，不抛错
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-6 204 成功：归约为 success，页面据此清草稿并切感谢视图
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-7 422 带题号：逐题错误映射到对应题目，锚点指向第一道错题
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-8 422 但无题号：只给整体提示，不误标任何题目
@@ -41,13 +41,11 @@
  ✓ tests/submit.test.ts > 提交体构造 > clearError 只清掉指定题目的错误，其余保持不变
 
  Test Files  4 passed (4)
-      Tests  34 passed (34)
-   Start at  00:50:02
-   Duration  5.04s (transform 353ms, setup 0ms, collect 540ms, tests 39ms, environment 1ms, prepare 680ms)
+      Tests  37 passed (37)
+   Start at  01:01:02
+   Duration  8.59s (transform 558ms, setup 0ms, collect 859ms, tests 80ms, environment 2ms, prepare 1.00s)
 
 ## $ npm run typecheck
-
-> clawhunt-2253-survey-fill@1.0.0 typecheck
 > tsc --noEmit -p tsconfig.json
 
 (无输出 = 0 error，退出码 0)

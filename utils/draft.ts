@@ -1,6 +1,6 @@
-import type { AnswerMap } from '../typings/survey';
+import type { AnswerMap, AnswerValue } from '../typings/survey';
 
-/** 只依赖同步 get/set/remove 三个方法，便于注入 mock。 */
+/** 草稿只存本题答案，不含手机号/姓名等个人信息；提交成功即 clearDraft，用户也可在小程序设置里清缓存。 */
 export interface DraftStorage {
   get(key: string): unknown;
   set(key: string, value: unknown): void;
@@ -47,7 +47,30 @@ export function createWxStorage(wxLike: {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 值域白名单：字符串（≤2000 字）、有限数字、字符串数组（≤50 项、每项 ≤200 字）。 */
+function sanitizeAnswerValue(v: unknown): AnswerValue | undefined {
+  if (typeof v === 'string') return v.length <= 2000 ? v : undefined;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+  if (Array.isArray(v)) {
+    const out = v.filter((x): x is string => typeof x === 'string' && x.length <= 200);
+    return out.length > 0 && out.length <= 50 ? out : undefined;
+  }
+  return undefined;
+}
+
+/** 逐字段清洗：题号 ≤64 字，值须过白名单，其余丢弃。 */
+export function sanitizeAnswers(raw: unknown): AnswerMap {
+  if (!isRecord(raw)) return {};
+  const out: AnswerMap = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof k !== 'string' || k.length === 0 || k.length > 64) continue;
+    const ok = sanitizeAnswerValue(v);
+    if (ok !== undefined) out[k] = ok;
+  }
+  return out;
 }
 
 /** 读草稿；key 不匹配、版本不匹配或结构损坏一律视为没有草稿。 */
@@ -58,7 +81,8 @@ export function loadDraft(storage: DraftStorage, eventId: string, userId: string
   if (record.version !== DRAFT_VERSION) return null;
   if (record.event_id !== eventId || record.user_id !== userId) return null;
   if (!isRecord(record.answers)) return null;
-  return record.answers as AnswerMap;
+  const answers = sanitizeAnswers(record.answers);
+  return Object.keys(answers).length > 0 ? answers : null;
 }
 
 /** 立即写一次草稿（不防抖），返回写入的 key。 */
