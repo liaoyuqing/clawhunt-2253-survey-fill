@@ -35,6 +35,34 @@ export function draftKey(eventId: string, userId: string): string {
   return `survey_draft:${safeSeg(eventId)}:${safeSeg(userId)}`;
 }
 
+/** 一次性 32 位校验和：不改动也校验不了密码学强度，只用于发现本地记录被就地改写。 */
+function checksum(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/** 立即写一次草稿（不防抖），返回写入的 key。 */
+export function saveDraftNow(
+  storage: DraftStorage,
+  eventId: string,
+  userId: string,
+  answers: AnswerMap,
+  now: number = Date.now(),
+): string {
+  const key = draftKey(eventId, userId);
+  const record: DraftRecord = {
+    version: DRAFT_VERSION,
+    event_id: safeSeg(eventId),
+    user_id: safeSeg(userId),
+    answers,
+    saved_at: now,
+    checksum: checksum(JSON.stringify(answers)),
+  };
+  storage.set(key, record);
+  return key;
+}
+
 /**
  * 把 wx 的异步 storage API 包成同步接口，供页面与测试共用。
  * wx 侧取值走 getStorageSync，写入走 setStorageSync。
@@ -96,13 +124,6 @@ export function sanitizeAnswers(raw: unknown, questions: SurveyQuestion[]): Answ
   return out;
 }
 
-/** 一次性 32 位校验和：不改动也校验不了密码学强度，只用于发现本地记录被就地改写。 */
-function checksum(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return h >>> 0;
-}
-
 /**
  * 读草稿；key、版本、归属、校验和任一不符，或清洗后为空，一律视为没有草稿。
  * 不对 key 加盐：草稿只在设备本地，加盐不增加本地防护强度，反而会让同一用户换设备后无法恢复。
@@ -123,27 +144,6 @@ export function loadDraft(
   if (record.checksum !== checksum(JSON.stringify(record.answers))) return null;
   const answers = sanitizeAnswers(record.answers, questions);
   return Object.keys(answers).length > 0 ? answers : null;
-}
-
-/** 立即写一次草稿（不防抖），返回写入的 key。 */
-export function saveDraftNow(
-  storage: DraftStorage,
-  eventId: string,
-  userId: string,
-  answers: AnswerMap,
-  now: number = Date.now(),
-): string {
-  const key = draftKey(eventId, userId);
-  const record: DraftRecord = {
-    version: DRAFT_VERSION,
-    event_id: safeSeg(eventId),
-    user_id: safeSeg(userId),
-    answers,
-    saved_at: now,
-    checksum: checksum(JSON.stringify(answers)),
-  };
-  storage.set(key, record);
-  return key;
 }
 
 /** 提交成功（或问卷已提交）后清除草稿。 */
