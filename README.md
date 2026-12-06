@@ -146,7 +146,7 @@ interface SurveyQuestion { id: string; title: string; type: 'single'|'multi'|'ra
 | `12-draft-restored.jpg` | 退出再进入：答案恢复 + footer「已恢复上次草稿」 | AC2 |
 | `13-submit-success.jpg` | 提交成功后切感谢视图 | AC2 |
 
-逐条 AC 的实测值见 `docs/checks/ac-states.log`。
+逐条 AC 的实测值见 `docs/checks/ac-states.log`；`npm test` / `npm run typecheck` 的完整输出见 `docs/checks/test-run.log`。
 
 ## 许可
 

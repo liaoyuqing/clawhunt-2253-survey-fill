@@ -3,5 +3,5 @@ miniprogram_npm/
 project.private.config.json
 .DS_Store
 *.log
-!docs/checks/ac-states.log
+!docs/checks/*.log
 coverage/
