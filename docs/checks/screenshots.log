@@ -1,0 +1,17 @@
+# 截图取证清单（node scripts/screenshots.mts 生成）
+# 目录 docs/screenshots，共 13 个 .jpg；尺寸口径 = 模拟器 iPhone 12/13 Pro 逻辑 390x844 的 428x927 实际像素
+file                              bytes                             jpeg 头尾                           尺寸                                sha256（前 16 位）
+01-type-rating-star5.jpg          45666                             FFD8..FFD9                        428x927                           df4895db7fe60710
+02-type-rating-nps.jpg            41405                             FFD8..FFD9                        428x927                           36ba4595796d91d8
+03-type-single.jpg                36225                             FFD8..FFD9                        428x927                           e688334088a1659e
+04-type-multi-limit.jpg           34050                             FFD8..FFD9                        428x927                           83807fd5c10dd038
+05-type-text-counter.jpg          36425                             FFD8..FFD9                        428x927                           0825956943ef87fc
+06-state-not-eligible.jpg         16495                             FFD8..FFD9                        428x927                           c61d3eee6239d628
+07-state-not-open.jpg             17069                             FFD8..FFD9                        428x927                           a93f897ede20a028
+08-state-closed.jpg               16126                             FFD8..FFD9                        428x927                           b7ca1d3092c37c6e
+09-state-submitted.jpg            16121                             FFD8..FFD9                        428x927                           84257c160ad28414
+10-422-per-question-errors.jpg    39945                             FFD8..FFD9                        428x927                           3cd52a6e25657e55
+11-required-missing.jpg           42835                             FFD8..FFD9                        428x927                           9aae92a2f889e5c0
+12-draft-restored.jpg             35150                             FFD8..FFD9                        428x927                           105017856af94182
+13-submit-success.jpg             16113                             FFD8..FFD9                        428x927                           07d37e640afeb775
+共 13 张，头尾标记与尺寸全部合格：13，异常：0

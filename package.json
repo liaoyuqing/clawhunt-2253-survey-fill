@@ -8,8 +8,10 @@
     "test:reporter": "vitest run --reporter=verbose",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "selfcheck": "node scripts/selfcheck.mjs",
+    "verify": "npm run typecheck && npm run test && npm run wxml-check && npm run render-cases && npm run screenshots",
     "wxml-check": "node node_modules/vite-node/vite-node.mjs scripts/wxml-check.mts",
-    "render-cases": "node node_modules/vite-node/vite-node.mjs scripts/render-cases.mts"
+    "render-cases": "node node_modules/vite-node/vite-node.mjs scripts/render-cases.mts",
+    "screenshots": "node node_modules/vite-node/vite-node.mjs scripts/screenshots.mts"
   },
   "devDependencies": {
     "miniprogram-api-typings": "^3.12.2",

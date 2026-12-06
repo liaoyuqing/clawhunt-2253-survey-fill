@@ -45,7 +45,7 @@ function withAnswers(answers: unknown) {
   return createMockStorage({
     [key]: {
       version: 1,
-      schema: 2,
+      schema: 3,
       event_id: EVENT,
       user_id: USER,
       saved_at: 0,
@@ -100,8 +100,9 @@ describe('AC2 草稿暂存与恢复', () => {
     saveDraftNow(storage, EVENT, USER, { q_topic: 'supply' });
 
     // key 里只有 event_id 明文，用户段是 16 位摘要，本地拷走后无法还原账号标识
-    expect(draftKey(EVENT, USER)).toBe(`survey_draft:v2:${EVENT.length}:${EVENT}:` + draftKey(EVENT, USER).split(':').pop());
+    expect(draftKey(EVENT, USER)).toBe(`survey_draft:v3:16:` + draftKey(EVENT, USER).split(':').slice(3).join(':'));
     expect(draftKey(EVENT, USER).split(':').pop()).toMatch(/^[0-9a-f]{16}$/);
+    expect(draftKey(EVENT, USER)).not.toContain(EVENT);
     expect(draftKey(EVENT, USER)).not.toContain(USER);
     expect(loadDraft(storage, 'evt-demo-closed', USER, QUESTIONS)).toBeNull();
     expect(loadDraft(storage, EVENT, 'u-other', QUESTIONS)).toBeNull();
@@ -242,7 +243,7 @@ describe('AC2 草稿暂存与恢复', () => {
     const key = draftKey(EVENT, USER);
     const index = {
       version: 1,
-      schema: 2,
+      schema: 3,
       event_id: EVENT,
       user_id: USER,
       saved_at: 0,
@@ -265,8 +266,8 @@ describe('draftKey 输入加固', () => {
     const b = draftKey('evt-demo-001', 'etcpasswd');
     expect(a).toBe(b);
     expect(a).toBe(b);
-    expect(a.startsWith('survey_draft:v2:12:evt-demo-001:')).toBe(true);
-    expect(a.split(':')).toHaveLength(5); // survey_draft / 版本 / 长度 / event_id / 摘要，摘要里不会再出现分隔符
+    expect(a.startsWith('survey_draft:v3:16:')).toBe(true);
+    expect(a.split(':')).toHaveLength(6); // survey_draft / 版本 / 事件摘要长度 / 事件摘要 / 用户摘要长度 / 用户摘要
     expect(draftKey('x', '')).toBe(draftKey('x', '/'));
     // 长度前缀让边界可判定：字段里带分隔符也不会与另一段混淆
     expect(draftKey('a:b', 'c')).not.toBe(draftKey('a', 'b:c'));
@@ -292,7 +293,7 @@ describe('草稿 key 版本化', () => {
     const legacy = `survey_draft:${EVENT.length}:${EVENT}:0000000000000000`;
     // 旧格式（版本号不在前缀里）不可能是 draftKey 的产物
     expect(draftKey(EVENT, USER)).not.toBe(legacy);
-    expect(draftKey(EVENT, USER).startsWith('survey_draft:v2:')).toBe(true);
+    expect(draftKey(EVENT, USER).startsWith('survey_draft:v3:')).toBe(true);
   });
 
   it('AC2-22 记录体 schema 对不上时按没有草稿处理', () => {

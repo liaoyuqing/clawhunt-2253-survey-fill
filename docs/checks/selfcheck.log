@@ -3,18 +3,18 @@
 [ok] 单元测试 (vitest run) (exit 0)
 
 
- ✓ tests/rating-nps.test.ts (4 tests) 6ms
- ✓ tests/scroll.test.ts (6 tests) 9ms
+ ✓ tests/rating-nps.test.ts (4 tests) 4ms
+ ✓ tests/scroll.test.ts (6 tests) 7ms
  ✓ tests/progress.test.ts (4 tests) 5ms
- ✓ tests/validate.test.ts (17 tests) 16ms
- ✓ tests/render.test.ts (5 tests) 28ms
- ✓ tests/submit.test.ts (9 tests) 16ms
- ✓ tests/draft.test.ts (23 tests) 40ms
+ ✓ tests/validate.test.ts (17 tests) 13ms
+ ✓ tests/render.test.ts (5 tests) 15ms
+ ✓ tests/submit.test.ts (9 tests) 7ms
+ ✓ tests/draft.test.ts (23 tests) 28ms
 
  Test Files  7 passed (7)
       Tests  68 passed (68)
-   Start at  06:09:05
-   Duration  6.50s (transform 771ms, setup 0ms, collect 1.24s, tests 119ms, environment 2ms, prepare 1.31s)
+   Start at  06:19:54
+   Duration  5.31s (transform 624ms, setup 0ms, collect 955ms, tests 79ms, environment 2ms, prepare 1.14s)
 
 [ok] 场景表 (scripts/ac-states.mts) (exit 0)
 === 状态视图（describeState） ===
@@ -37,3 +37,64 @@ server-422-unmapped.json  error                     标红:(none)               
 {"submitting":false,"done":false} -> true
 {"submitting":true,"done":false} -> false
 {"submitting":false,"done":true} -> false
+
+[ok] 题型分发表 (scripts/render-cases.mts) (exit 0)
+=== 题型分发（pages/survey/fill.wxml） ===
+type                      分支行                       渲染组件                      分支条件
+multi                     L63                       <q-multi>                 q.type === 'multi'
+rating                    L45                       <q-rating>                q.type === 'rating'
+single                    L54                       <q-single>                q.type === 'single'
+text                      L73                       <q-text>                  q.type === 'text'
+共 4 条题型分支，未被问卷覆盖：0
+
+=== 多选置灰（q_needs，max_select=2） ===
+option                    未选任何项                     已选 buyer+supplier
+buyer                     enabled                   enabled
+supplier                  enabled                   enabled
+fund                      enabled                   disabled
+park                      enabled                   disabled
+
+=== 阻塞分支（fill.wxml L5/L12/L18/L28） ===
+state                     命中分支                      title
+available                 L28 问卷正文                  （渲染问卷）
+not_eligible              L18 state-box             暂不可填写
+not_open                  L18 state-box             问卷尚未开放
+closed                    L18 state-box             问卷已结束
+submitted                 L18 state-box             已提交
+
+=== 错误态样式（components/shared.wxss） ===
+.q-item--error            已定义
+.q-error                  已定义
+err 绑定                    4 个题型组件均在 error 为真时挂 q-item--error
+
+[ok] 截图清单 (scripts/screenshots.mts) (exit 0)
+# 截图取证清单（node scripts/screenshots.mts 生成）
+# 目录 docs/screenshots，共 13 个 .jpg；尺寸口径 = 模拟器 iPhone 12/13 Pro 逻辑 390x844 的 428x927 实际像素
+file                              bytes                             jpeg 头尾                           尺寸                                sha256（前 16 位）
+01-type-rating-star5.jpg          45666                             FFD8..FFD9                        428x927                           df4895db7fe60710
+02-type-rating-nps.jpg            41405                             FFD8..FFD9                        428x927                           36ba4595796d91d8
+03-type-single.jpg                36225                             FFD8..FFD9                        428x927                           e688334088a1659e
+04-type-multi-limit.jpg           34050                             FFD8..FFD9                        428x927                           83807fd5c10dd038
+05-type-text-counter.jpg          36425                             FFD8..FFD9                        428x927                           0825956943ef87fc
+06-state-not-eligible.jpg         16495                             FFD8..FFD9                        428x927                           c61d3eee6239d628
+07-state-not-open.jpg             17069                             FFD8..FFD9                        428x927                           a93f897ede20a028
+08-state-closed.jpg               16126                             FFD8..FFD9                        428x927                           b7ca1d3092c37c6e
+09-state-submitted.jpg            16121                             FFD8..FFD9                        428x927                           84257c160ad28414
+10-422-per-question-errors.jpg    39945                             FFD8..FFD9                        428x927                           3cd52a6e25657e55
+11-required-missing.jpg           42835                             FFD8..FFD9                        428x927                           9aae92a2f889e5c0
+12-draft-restored.jpg             35150                             FFD8..FFD9                        428x927                           105017856af94182
+13-submit-success.jpg             16113                             FFD8..FFD9                        428x927                           07d37e640afeb775
+共 13 张，头尾标记与尺寸全部合格：13，异常：0
+
+[ok] WXML 结构与绑定 (scripts/wxml-check.mts) (exit 0)
+# WXML 结构与绑定自检（node scripts/wxml-check.mts）
+
+components/q-multi/q-multi.wxml        标签   9  条件  3  绑定  1  组件 2
+components/q-rating/q-rating.wxml      标签  15  条件  4  绑定  2  组件 1
+components/q-single/q-single.wxml      标签   8  条件  2  绑定  1  组件 2
+components/q-text/q-text.wxml          标签   9  条件  2  绑定  1  组件 1
+pages/survey/fill.wxml                 标签  33  条件 11  绑定  7  组件 6
+
+题型覆盖 multi / rating / single / text → fill.wxml 分支齐全
+
+[ok] 5 个 WXML 全部通过

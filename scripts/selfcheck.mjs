@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 一条命令跑完全部可离线复算的检查：单元测试 + 场景表。任一步失败即 exit 1。
+// 一条命令跑完全部可离线复算的检查：单元测试 + 场景表 + 题型分发表 + 截图清单 + WXML 自检。任一步失败即 exit 1。
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -10,6 +10,9 @@ const bin = (p) => join(root, 'node_modules', p);
 const steps = [
   { name: '单元测试 (vitest run)', cmd: [bin('vitest/vitest.mjs'), 'run', '--reporter=basic'] },
   { name: '场景表 (scripts/ac-states.mts)', cmd: [bin('vite-node/vite-node.mjs'), 'scripts/ac-states.mts'] },
+  { name: '题型分发表 (scripts/render-cases.mts)', cmd: [bin('vite-node/vite-node.mjs'), 'scripts/render-cases.mts'] },
+  { name: '截图清单 (scripts/screenshots.mts)', cmd: [bin('vite-node/vite-node.mjs'), 'scripts/screenshots.mts'] },
+  { name: 'WXML 结构与绑定 (scripts/wxml-check.mts)', cmd: [bin('vite-node/vite-node.mjs'), 'scripts/wxml-check.mts'] },
 ];
 
 const chunks = [];

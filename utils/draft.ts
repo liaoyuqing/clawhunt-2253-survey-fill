@@ -25,7 +25,7 @@ export const DRAFT_VERSION = 1;
 export const DRAFT_DEBOUNCE_MS = 500;
 
 /** key 段格式 survey_draft:<event_len>:<event_id>:<16 位摘要> 的版本号。 */
-export const KEY_SCHEMA_VERSION = 2;
+export const KEY_SCHEMA_VERSION = 3;
 
 const MAX_TEXT = 2000, MAX_ARRAY = 50, MAX_ITEM = 200, MAX_ID = 64;
 
@@ -69,14 +69,16 @@ function userTag(userId: unknown): string {
 }
 
 /**
- * key = 版本前缀 + event_id 明文 + 用户摘要，避免同一设备多账号串稿。
+ * key = 版本前缀 + event_id 摘要 + 用户摘要。两段都是摘要、不含任何明文标识：
+ * key 在设备上可被别的代码或备份读到，把 event_id 明写进去等于泄露用户参加过哪场活动。
  * 版本号进 key 本身：摘要算法或段格式一变，新 key 直接落不到旧记录上，
  * 不需要额外的迁移分支，旧草稿自然读不到而不是被新逻辑误读。
- * event_id 带长度前缀：段边界可判定，含分隔符也不会与摘要段混淆。
+ * 两段摘要各自带长度前缀，边界可判定，摘要里也不会出现分隔符。
  */
 export function draftKey(eventId: string, userId: string): string {
-  const e = safeSeg(eventId);
-  return `survey_draft:v${KEY_SCHEMA_VERSION}:${e.length}:${e}:${userTag(userId)}`;
+  const e = userTag(eventId);
+  const u = userTag(userId);
+  return `survey_draft:v${KEY_SCHEMA_VERSION}:${e.length}:${e}:${u.length}:${u}`;
 }
 
 /** 一次性 32 位校验和：不改动也校验不了密码学强度，只用于发现本地记录被就地改写。 */
