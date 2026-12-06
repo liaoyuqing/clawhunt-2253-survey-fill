@@ -1,0 +1,9 @@
+{
+  "desc": "演示项目，仅本地 mock 数据",
+  "rules": [
+    {
+      "action": "allow",
+      "page": "*"
+    }
+  ]
+}

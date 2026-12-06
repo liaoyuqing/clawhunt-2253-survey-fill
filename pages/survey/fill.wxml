@@ -1,0 +1,101 @@
+<!-- pages/survey/fill.wxml —— 会后问卷填写页 -->
+<view class="page">
+
+  <!-- ===== 加载中 ===== -->
+  <view wx:if="{{loading}}" class="state-box">
+    <view class="skeleton-line"></view>
+    <view class="skeleton-line skeleton-line--short"></view>
+    <text class="state-hint">正在加载问卷…</text>
+  </view>
+
+  <!-- ===== 异常：找不到问卷 ===== -->
+  <view wx:elif="{{notFound}}" class="state-box">
+    <view class="state-title">问卷不存在</view>
+    <text class="state-hint">请从「我的报名」重新进入</text>
+  </view>
+
+  <!-- ===== 状态提示（not_eligible / not_open / closed / submitted）===== -->
+  <view wx:elif="{{stateView.blocking}}" class="state-box">
+    <view class="state-badge state-badge--{{survey.state}}">{{stateView.badge}}</view>
+    <view class="state-title">{{stateView.title}}</view>
+    <text class="state-text">{{stateView.text}}</text>
+    <view class="state-actions">
+      <t-button theme="primary" size="large" variant="base" bind:tap="onBackToSignup">返回我的报名</t-button>
+    </view>
+  </view>
+
+  <!-- ===== 问卷正文 ===== -->
+  <block wx:else>
+    <view class="hero">
+      <view class="hero-title">{{survey.title}}</view>
+      <view wx:if="{{survey.intro}}" class="hero-intro">{{survey.intro}}</view>
+    </view>
+
+    <!-- 顶部进度「已答 N / 共 M 题」 -->
+    <view class="progress-bar">
+      <view class="progress-text">{{progress.text}}</view>
+      <view class="progress-track">
+        <view class="progress-fill" style="width: {{progressPercent}}%"></view>
+      </view>
+    </view>
+
+    <view class="q-list">
+      <block wx:for="{{survey.questions}}" wx:key="id" wx:for-item="q" wx:for-index="idx">
+        <view id="q-{{q.id}}" class="q-anchor">
+          <q-rating
+            wx:if="{{q.type === 'rating'}}"
+            question="{{q}}"
+            value="{{answers[q.id]}}"
+            ordinal="{{idx + 1}}"
+            error="{{errors[q.id] || ''}}"
+            disabled="{{submitting}}"
+            bind:answer="onAnswer"
+          />
+          <q-single
+            wx:elif="{{q.type === 'single'}}"
+            question="{{q}}"
+            value="{{answers[q.id]}}"
+            ordinal="{{idx + 1}}"
+            error="{{errors[q.id] || ''}}"
+            disabled="{{submitting}}"
+            bind:answer="onAnswer"
+          />
+          <q-multi
+            wx:elif="{{q.type === 'multi'}}"
+            question="{{q}}"
+            value="{{answers[q.id]}}"
+            ordinal="{{idx + 1}}"
+            error="{{errors[q.id] || ''}}"
+            disabled="{{submitting}}"
+            bind:answer="onAnswer"
+            bind:overflow="onOverflow"
+          />
+          <q-text
+            wx:elif="{{q.type === 'text'}}"
+            question="{{q}}"
+            value="{{answers[q.id]}}"
+            ordinal="{{idx + 1}}"
+            error="{{errors[q.id] || ''}}"
+            disabled="{{submitting}}"
+            bind:answer="onAnswer"
+          />
+        </view>
+      </block>
+    </view>
+
+    <view class="footer">
+      <t-button
+        theme="primary"
+        size="large"
+        variant="base"
+        block
+        loading="{{submitting}}"
+        disabled="{{submitting}}"
+        bind:tap="onSubmit"
+      >{{submitting ? '提交中…' : '提交问卷'}}</t-button>
+      <view wx:if="{{draftSavedAt}}" class="footer-hint">{{draftSavedAt}}</view>
+      <view wx:if="{{submitError}}" class="footer-error">{{submitError}}</view>
+    </view>
+  </block>
+
+</view>

@@ -1,0 +1,19 @@
+<view class="q-item {{error ? 'q-item--error' : ''}}" data-qid="{{question.id}}">
+  <view class="q-head">
+    <text class="q-index">{{ordinal}}.</text>
+    <text class="q-title">{{question.title}}</text>
+    <text wx:if="{{question.required}}" class="q-req">必答</text>
+  </view>
+  <t-textarea
+    value="{{textValue}}"
+    placeholder="{{question.placeholder}}"
+    maxlength="{{maxLength}}"
+    indicator="{{false}}"
+    autosize="{{true}}"
+    bind:change="onInput"
+  />
+  <view class="char-count-wrap">
+    <text class="char-count">已输入 {{textValue.length}} / {{maxLength}} 字</text>
+  </view>
+  <text wx:if="{{error}}" class="q-error">{{error}}</text>
+</view>

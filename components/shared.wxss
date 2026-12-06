@@ -1,0 +1,51 @@
+.q-item {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 28rpx 28rpx 16rpx;
+  margin-bottom: 20rpx;
+  border: 2rpx solid #ffffff;
+}
+
+.q-item--error {
+  border-color: #e34d59;
+  background: #fff5f5;
+}
+
+.q-head {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 20rpx;
+}
+
+.q-index {
+  color: #8a9099;
+  margin-right: 8rpx;
+  line-height: 44rpx;
+}
+
+.q-title {
+  flex: 1;
+  font-size: 30rpx;
+  line-height: 44rpx;
+  color: #1f2329;
+  font-weight: 500;
+}
+
+.q-req {
+  margin-left: 12rpx;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #e34d59;
+  border: 1rpx solid #e34d59;
+  border-radius: 6rpx;
+  padding: 0 8rpx;
+  line-height: 32rpx;
+}
+
+.q-error {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #e34d59;
+  padding-bottom: 8rpx;
+}

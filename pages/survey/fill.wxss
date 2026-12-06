@@ -1,0 +1,148 @@
+.page {
+  min-height: 100vh;
+  padding: 24rpx 24rpx 48rpx;
+  box-sizing: border-box;
+}
+
+/* ---- 状态视图 ---- */
+.state-box {
+  margin-top: 120rpx;
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 56rpx 40rpx;
+  text-align: center;
+}
+
+.state-badge {
+  display: inline-block;
+  font-size: 22rpx;
+  line-height: 40rpx;
+  padding: 0 16rpx;
+  border-radius: 20rpx;
+  background: #eef1f6;
+  color: #5e6672;
+  margin-bottom: 24rpx;
+}
+
+.state-badge--not_eligible {
+  background: #fff1f0;
+  color: #e34d59;
+}
+
+.state-badge--not_open {
+  background: #fff7e8;
+  color: #d9822b;
+}
+
+.state-badge--closed {
+  background: #eef1f6;
+  color: #5e6672;
+}
+
+.state-badge--submitted {
+  background: #e8f8f0;
+  color: #2ba471;
+}
+
+.state-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1f2329;
+  margin-bottom: 16rpx;
+}
+
+.state-text {
+  display: block;
+  font-size: 28rpx;
+  color: #5e6672;
+  line-height: 44rpx;
+}
+
+.state-hint {
+  display: block;
+  font-size: 24rpx;
+  color: #8a9099;
+  margin-top: 12rpx;
+}
+
+.state-actions {
+  margin-top: 40rpx;
+}
+
+.skeleton-line {
+  height: 32rpx;
+  background: #eef1f6;
+  border-radius: 8rpx;
+  margin-bottom: 20rpx;
+}
+
+.skeleton-line--short {
+  width: 50%;
+}
+
+/* ---- 头部 ---- */
+.hero {
+  padding: 8rpx 8rpx 24rpx;
+}
+
+.hero-title {
+  font-size: 38rpx;
+  font-weight: 600;
+  color: #1f2329;
+  line-height: 52rpx;
+}
+
+.hero-intro {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: #8a9099;
+  line-height: 40rpx;
+}
+
+/* ---- 进度 ---- */
+.progress-bar {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx 28rpx;
+  margin-bottom: 20rpx;
+}
+
+.progress-text {
+  font-size: 28rpx;
+  color: #0052d9;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.progress-track {
+  height: 10rpx;
+  background: #eef1f6;
+  border-radius: 6rpx;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #0052d9;
+  border-radius: 6rpx;
+  transition: width 0.2s ease;
+}
+
+/* ---- 底部 ---- */
+.footer {
+  margin-top: 32rpx;
+}
+
+.footer-hint {
+  margin-top: 16rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: #8a9099;
+}
+
+.footer-error {
+  margin-top: 16rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: #e34d59;
+}

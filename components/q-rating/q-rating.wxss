@@ -1,0 +1,53 @@
+@import '../shared.wxss';
+
+.rating-line {
+  display: flex;
+  align-items: center;
+  padding-bottom: 20rpx;
+}
+
+.rating-text {
+  margin-left: 20rpx;
+  font-size: 26rpx;
+  color: #5e6672;
+}
+
+.nps-wrap {
+  padding-bottom: 8rpx;
+}
+
+.nps-line {
+  display: flex;
+  justify-content: space-between;
+  padding: 4rpx 0 12rpx;
+}
+
+.nps-btn {
+  width: 52rpx;
+  height: 56rpx;
+  line-height: 56rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: #5e6672;
+  background: #f5f6f8;
+  border: 2rpx solid #e7e9ec;
+  border-radius: 10rpx;
+  box-sizing: border-box;
+}
+
+.nps-btn--active {
+  color: #ffffff;
+  background: #0052d9;
+  border-color: #0052d9;
+}
+
+.nps-legend {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 16rpx;
+}
+
+.nps-legend-text {
+  font-size: 22rpx;
+  color: #8a9099;
+}

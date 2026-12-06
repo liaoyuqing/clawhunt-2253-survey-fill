@@ -1,0 +1,11 @@
+{
+  "navigationBarTitleText": "会后问卷",
+  "usingComponents": {
+    "q-single": "/components/q-single/q-single",
+    "q-multi": "/components/q-multi/q-multi",
+    "q-rating": "/components/q-rating/q-rating",
+    "q-text": "/components/q-text/q-text",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-icon": "tdesign-miniprogram/icon/icon"
+  }
+}

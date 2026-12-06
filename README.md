@@ -35,7 +35,7 @@
 
 - 微信开发者工具（稳定版，基础库 3.6.5），TypeScript 编译插件 `useCompilerPlugins: ["typescript"]`
 - Node.js ≥ 18（实测 v26.13.1 / npm 11.20.0）
-- 运行期依赖：`tdesign-miniprogram@^1.18.0`（已随仓库提交 `miniprogram_npm/tdesign-miniprogram/`，无需构建 npm 即可直接导入运行）
+- 运行期依赖：`tdesign-miniprogram@^1.18.0`（`npm install` 后在开发者工具执行一次「工具 → 构建 npm」，会生成 `miniprogram_npm/`；该目录 1191 个文件 / 1.46 MB，属构建产物，已随 `node_modules/` 一并写进 `.gitignore`，不入库）
 - 开发期依赖：`vitest@^2.1.9`、`typescript@^5.5.4`、`miniprogram-api-typings@^3.12.2`
 
 ## 安装与运行
@@ -49,8 +49,10 @@ npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检
 
 在微信开发者工具里运行：
 
-1. 导入本目录（`project.config.json` 中 `appid` 为占位值 `touristappid`；用自己的测试号调试时，在本地新建 `project.private.config.json` 覆盖 `appid` 即可，该文件已在 `.gitignore` 中）。
-2. 编译后默认页面即 `pages/survey/fill`，用「演示入口」一节的 query 进入各状态。
+1. `npm install`（装 `tdesign-miniprogram` 等依赖）。
+2. 微信开发者工具 → 导入本目录。`project.config.json` 中 `appid` 是占位值 `touristappid`，用自己的测试号调试时在「详情 → 基本信息」里改 appid，或本地新建 `project.private.config.json` 覆盖（该文件已在 `.gitignore` 中，不会入库）。
+3. 工具菜单 →「工具 → 构建 npm」，生成 `miniprogram_npm/`（TDesign 组件与 `usingComponents` 里的 `tdesign-miniprogram/*` 路径依赖它）。
+4. 编译后默认页面即 `pages/survey/fill`，用「演示入口」一节的 query 进入各状态。
 
 ## 测试结果
 

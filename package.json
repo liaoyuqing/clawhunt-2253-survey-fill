@@ -1,0 +1,19 @@
+{
+  "name": "clawhunt-2253-survey-fill",
+  "version": "1.0.0",
+  "private": true,
+  "description": "会员空间平台 · 会后问卷填写页（微信原生 + TypeScript + TDesign 小程序组件）",
+  "scripts": {
+    "test": "vitest run",
+    "test:reporter": "vitest run --reporter=verbose",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "miniprogram-api-typings": "^3.12.2",
+    "typescript": "^5.5.4",
+    "vitest": "^2.1.9"
+  },
+  "dependencies": {
+    "tdesign-miniprogram": "^1.18.0"
+  }
+}

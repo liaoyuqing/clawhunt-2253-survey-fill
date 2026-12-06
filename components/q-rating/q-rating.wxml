@@ -1,0 +1,32 @@
+<view class="q-item {{error ? 'q-item--error' : ''}}" data-qid="{{question.id}}">
+  <view class="q-head">
+    <text class="q-index">{{ordinal}}.</text>
+    <text class="q-title">{{question.title}}</text>
+    <text wx:if="{{question.required}}" class="q-req">必答</text>
+  </view>
+
+  <!-- star5：t-rate 五星 -->
+  <view wx:if="{{isStar}}" class="rating-line">
+    <t-rate value="{{starValue}}" count="{{5}}" size="34px" bind:change="onRateChange" />
+    <text class="rating-text">{{starText}}</text>
+  </view>
+
+  <!-- nps：0-10 横向数字按钮 -->
+  <view wx:else class="nps-wrap">
+    <view class="nps-line">
+      <view
+        wx:for="{{npsValues}}"
+        wx:key="*this"
+        class="nps-btn {{npsValue === item ? 'nps-btn--active' : ''}}"
+        data-value="{{item}}"
+        bindtap="onNpsTap"
+      >{{item}}</view>
+    </view>
+    <view class="nps-legend">
+      <text class="nps-legend-text">0 完全不会</text>
+      <text class="nps-legend-text">10 非常愿意</text>
+    </view>
+  </view>
+
+  <text wx:if="{{error}}" class="q-error">{{error}}</text>
+</view>

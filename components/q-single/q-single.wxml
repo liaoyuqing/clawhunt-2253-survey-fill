@@ -1,0 +1,11 @@
+<view class="q-item {{error ? 'q-item--error' : ''}}" data-qid="{{question.id}}">
+  <view class="q-head">
+    <text class="q-index">{{ordinal}}.</text>
+    <text class="q-title">{{question.title}}</text>
+    <text wx:if="{{question.required}}" class="q-req">必答</text>
+  </view>
+  <t-radio-group value="{{value}}" bind:change="onChange" disabled="{{disabled}}">
+    <t-radio wx:for="{{question.options}}" wx:key="key" value="{{item.key}}" label="{{item.label}}" icon="circle" />
+  </t-radio-group>
+  <text wx:if="{{error}}" class="q-error">{{error}}</text>
+</view>
