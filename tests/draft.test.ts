@@ -232,3 +232,25 @@ describe('AC2 草稿暂存与恢复', () => {
     expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_comment: 'ab' });
   });
 });
+
+describe('draftKey 输入加固', () => {
+  it('AC6-1 含路径分隔符的 user_id 与纯字母版本落到同一个 key，且 key 里不含分隔符', () => {
+    const a = draftKey('evt-demo-001', '../../etc/passwd');
+    const b = draftKey('evt-demo-001', 'etcpasswd');
+    expect(a).toBe(b);
+    expect(a).toBe('survey_draft:evt-demo-001:etcpasswd');
+    expect(a.split(':').every((seg) => !/[^A-Za-z0-9_-]/.test(seg))).toBe(true);
+    expect(draftKey('x', '')).toBe('survey_draft:x:anon');
+  });
+
+  it('AC6-2 超长 user_id 截断到 64 后仍能正常存与取', () => {
+    const longUser = '9'.repeat(200);
+    const key = draftKey('evt-demo-001', longUser);
+    expect(key).toBe('survey_draft:evt-demo-001:' + '9'.repeat(64));
+
+    const storage = createMockStorage();
+    saveDraftNow(storage, 'evt-demo-001', longUser, { q_comment: '截断后仍可取回' });
+    expect(loadDraft(storage, 'evt-demo-001', longUser, QUESTIONS)).toEqual({ q_comment: '截断后仍可取回' });
+    expect(loadDraft(storage, 'evt-demo-001', '9'.repeat(64), QUESTIONS)).toEqual({ q_comment: '截断后仍可取回' });
+  });
+});

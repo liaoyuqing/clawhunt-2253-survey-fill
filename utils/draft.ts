@@ -21,9 +21,18 @@ export const DRAFT_DEBOUNCE_MS = 500;
 
 const MAX_TEXT = 2000, MAX_ARRAY = 50, MAX_ITEM = 200, MAX_ID = 64;
 
+/**
+ * key 里的两段都取自 query/登录态，属外部输入：只留字母数字与 -_，超长截断，
+ * 空则退化为 anon。避免 `/`、`..` 之类的字符进入 storage key 或把 key 撑爆。
+ */
+function safeSeg(value: unknown): string {
+  const cleaned = String(value ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, MAX_ID);
+  return cleaned || 'anon';
+}
+
 /** key 同时含 event_id 与当前用户 id，避免同一设备多账号串稿。 */
 export function draftKey(eventId: string, userId: string): string {
-  return `survey_draft:${eventId}:${userId}`;
+  return `survey_draft:${safeSeg(eventId)}:${safeSeg(userId)}`;
 }
 
 /**
@@ -108,7 +117,8 @@ export function loadDraft(
   if (!isRecord(raw)) return null;
   const record = raw as unknown as DraftRecord;
   if (record.version !== DRAFT_VERSION) return null;
-  if (record.event_id !== eventId || record.user_id !== userId) return null;
+  // 归属校验同样用清洗后的 id 比较：同一个非法 id 前后必须落到同一条记录
+  if (record.event_id !== safeSeg(eventId) || record.user_id !== safeSeg(userId)) return null;
   if (!isRecord(record.answers)) return null;
   if (record.checksum !== checksum(JSON.stringify(record.answers))) return null;
   const answers = sanitizeAnswers(record.answers, questions);
@@ -126,8 +136,8 @@ export function saveDraftNow(
   const key = draftKey(eventId, userId);
   const record: DraftRecord = {
     version: DRAFT_VERSION,
-    event_id: eventId,
-    user_id: userId,
+    event_id: safeSeg(eventId),
+    user_id: safeSeg(userId),
     answers,
     saved_at: now,
     checksum: checksum(JSON.stringify(answers)),
