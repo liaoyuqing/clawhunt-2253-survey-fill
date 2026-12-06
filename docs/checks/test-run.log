@@ -1,7 +1,5 @@
-# 测试与类型检查完整输出（Node v26.13.1 / npm 11.20.0）
-
-## $ npx vitest run --reporter=verbose
-
+## npm test（vitest run，verbose）
+ RUN  v2.1.9 <repo>
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 未作答时为 0 / 5
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 按题型分别计数（评分 0 分、多选数组、文本空白）
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 全部作答时为 5 / 5
@@ -11,6 +9,7 @@
  ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-3 点击第 3 项时 toggleMulti 不新增，返回原集合
  ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-4 反选后腾出名额，之前禁用的选项重新可用并可选中
  ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-5 未设 max_select 的多选不限项
+ ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-6 loc 里带下标时也能找回题号，未知题号直接丢弃
  ✓ tests/validate.test.ts > AC4 服务端 422 逐题错误映射到题目 > AC4-1 标准 {errors:[{question_id,message}]} 映射到对应题号
  ✓ tests/validate.test.ts > AC4 服务端 422 逐题错误映射到题目 > AC4-2 FastAPI 风格 {detail:[{loc,msg}]} 取 loc 末段作题号
  ✓ tests/validate.test.ts > AC4 服务端 422 逐题错误映射到题目 > AC4-3 未知题号 / 重复题号 / 脏数据被丢弃，不会误标到别的题
@@ -27,9 +26,11 @@
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-5 作答后 500ms 防抖：连续 5 次作答只写 1 次，且写的是最后一版
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-6 flush 立即落盘（页面 onHide 场景），cancel 则放弃
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-7 wx 存储适配层把 getStorageSync 的空串归一成 undefined
- ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-8 被篡改的草稿逐字段清洗：只保留合法值，对象与非有限数一律丢弃
+ ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-8 被篡改的草稿逐题清洗：未知题号、对象与非有限数一律丢弃，只留合法值
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-9 超长字符串与超长数组不进入答案，其余字段照常恢复
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-10 answers 被改成字符串 / 数组 / null 时按无草稿处理，不抛错
+ ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-11 按题目 schema 校验：评分塞字符串、单选塞非选项、多选超上限、NPS 越界全部丢弃
+ ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-12 记录被就地改写（answers 改一个字符但校验和不变）时按无草稿处理
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-6 204 成功：归约为 success，页面据此清草稿并切感谢视图
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-7 422 带题号：逐题错误映射到对应题目，锚点指向第一道错题
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-8 422 但无题号：只给整体提示，不误标任何题目
@@ -39,13 +40,11 @@
  ✓ tests/submit.test.ts > 提交体构造 > 只提交已作答题，未作答项不进 payload
  ✓ tests/submit.test.ts > 提交体构造 > sanitizeAnswers 丢弃空白串与空数组，保留 0 分
  ✓ tests/submit.test.ts > 提交体构造 > clearError 只清掉指定题目的错误，其余保持不变
-
  Test Files  4 passed (4)
-      Tests  37 passed (37)
-   Start at  01:01:02
-   Duration  8.59s (transform 558ms, setup 0ms, collect 859ms, tests 80ms, environment 2ms, prepare 1.00s)
+      Tests  40 passed (40)
+   Start at  01:14:25
+   Duration  7.50s (transform 407ms, setup 0ms, collect 594ms, tests 46ms, environment 1ms, prepare 710ms)
 
-## $ npm run typecheck
+$ npm run typecheck
 > tsc --noEmit -p tsconfig.json
-
 (无输出 = 0 error，退出码 0)

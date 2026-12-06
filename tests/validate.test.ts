@@ -70,6 +70,16 @@ describe('AC3 多选达到 max_select 后其余选项禁用', () => {
     const unlimited: SurveyQuestion = { ...multi, max_select: undefined };
     expect(isOptionDisabled(unlimited, ['a', 'b', 'c', 'd'], 'e')).toBe(false);
   });
+
+  it('AC3-6 loc 里带下标时也能找回题号，未知题号直接丢弃', () => {
+    const tail = parse422Body(questions, { detail: [{ loc: ['body', 'answers', 'q_topic', '0'], msg: '选项非法' }] });
+    const head = parse422Body(questions, { detail: [{ loc: ['body', 'answers', 0, 'q_topic'], msg: '选项非法' }] });
+    const none = parse422Body(questions, { detail: [{ loc: ['body', 'answers', 'nope', '0'], msg: 'x' }] });
+
+    expect(tail).toEqual([{ question_id: 'q_topic', message: '选项非法' }]);
+    expect(head).toEqual([{ question_id: 'q_topic', message: '选项非法' }]);
+    expect(none).toEqual([]);
+  });
 });
 
 describe('AC4 服务端 422 逐题错误映射到题目', () => {

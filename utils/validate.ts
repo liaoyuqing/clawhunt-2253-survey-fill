@@ -54,6 +54,11 @@ export function firstErrorIndex(errors: QuestionError[]): number {
   return errors.length > 0 ? 0 : -1;
 }
 
+/** 本题问卷的题号集合，用于把服务端错误归属到已知题目。 */
+export function knownIds(questions: SurveyQuestion[]): Set<string> {
+  return new Set(questions.map((q) => q.id));
+}
+
 /**
  * 服务端 422 的逐题错误映射。
  * 入参刻意放宽：只认 question_id/questionId/id 三种字段与 message/msg/detail 三种文案，
@@ -73,7 +78,7 @@ export function mapServerErrors(
   raw: RawServerError[] | undefined | null,
 ): QuestionError[] {
   if (!raw || !Array.isArray(raw)) return [];
-  const known = new Set(questions.map((q) => q.id));
+  const known = knownIds(questions);
   const out: QuestionError[] = [];
   const seen = new Set<string>();
   for (const item of raw) {
@@ -104,11 +109,13 @@ export function parse422Body(questions: SurveyQuestion[], body: unknown): Questi
   if (b.detail && typeof b.detail === 'object' && Array.isArray((b.detail as Record<string, unknown>).errors)) {
     candidates.push(...((b.detail as Record<string, unknown>).errors as unknown[]));
   }
+  const known = knownIds(questions);
   const normalized: RawServerError[] = candidates.map((item) => {
     if (!item || typeof item !== 'object') return {};
     const it = item as Record<string, unknown>;
     const loc = Array.isArray(it.loc) ? (it.loc as unknown[]).map(String) : [];
-    const fromLoc = loc.length > 0 ? loc[loc.length - 1] : undefined;
+    // 从后往前找属于本题问卷的题号：loc=['body','answers','q_topic','0'] 也能归到 q_topic
+    const fromLoc = loc.length > 0 ? [...loc].reverse().find((x) => known.has(x)) : undefined;
     return {
       question_id: (it.question_id as string) ?? (it.questionId as string) ?? (it.id as string) ?? fromLoc,
       message: (it.message as string) ?? (it.msg as string),

@@ -3,7 +3,7 @@ import { clearDraft, createDraftWriter, createWxStorage, loadDraft } from '../..
 import { buildProgress } from '../../utils/progress';
 import { toRenderErrors, validateRequired } from '../../utils/validate';
 import { describeState } from '../../utils/state';
-import { applyAnswer, buildSubmitPayload, clearError, sanitizeAnswers } from '../../utils/answers';
+import { applyAnswer, buildSubmitPayload, clearError } from '../../utils/answers';
 import { acquireSubmitLock, reduceSubmitResult } from '../../utils/submit';
 import { fetchSurvey, submitSurvey } from '../../api/survey';
 
@@ -117,7 +117,7 @@ Page({
           return;
         }
 
-        const restored = this.storage ? loadDraft(this.storage, survey.event_id, this.userId) : null;
+        const restored = this.storage ? loadDraft(this.storage, survey.event_id, this.userId, survey.questions) : null;
         const answers: AnswerMap = { ...(restored ?? {}) };
         this.writer = createDraftWriter({
           storage: this.storage!,

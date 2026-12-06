@@ -25,7 +25,7 @@
 │   └── submit.ts    提交结果归约 + 防重复点击锁
 ├── api/survey.ts   GET /api/mini/events/{id}/survey、POST .../submit（当前 mock）
 ├── mock/data.ts    虚构问卷与五种 state 的演示入口
-├── tests/          vitest 单测（37 条）
+├── tests/          vitest 单测（40 条）
 └── docs/
     ├── screenshots/  13 张模拟器截图
     └── checks/ac-states.log  逐条 AC 实测记录
@@ -42,7 +42,7 @@
 
 ```bash
 npm install          # 只装测试与类型依赖
-npm test             # 37 条单测
+npm test             # 40 条单测
 npm run test:reporter# 同上，verbose 输出每条用例名
 npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检查
 ```
@@ -60,9 +60,9 @@ npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检
 
 ```
  Test Files  4 passed (4)
-      Tests  37 passed (37)
-   Start at  01:01:02
-   Duration  8.59s (transform 558ms, setup 0ms, collect 859ms, tests 80ms, environment 2ms, prepare 1.00s)
+      Tests  40 passed (40)
+   Start at  01:14:25
+   Duration  7.50s (transform 407ms, setup 0ms, collect 594ms, tests 46ms, environment 1ms, prepare 710ms)
 ```
 
 `npm run typecheck` 无任何输出（0 error）。
@@ -71,7 +71,7 @@ npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检
 
 | 文件 | 条数 | 覆盖 |
 | --- | --- | --- |
-| `tests/draft.test.ts` | 10 | AC2：落盘/恢复、key 含 event+user 不串稿、提交后清除、脏草稿兜底、500ms 防抖只写一次、flush/cancel、wx 适配层、AC2-8…10 篡改草稿逐字段清洗 |
+| `tests/draft.test.ts` | 12 | AC2：落盘/恢复、key 含 event+user 不串稿、提交后清除、脏草稿兜底、500ms 防抖只写一次、flush/cancel、wx 适配层、AC2-8…12 篡改草稿逐题清洗与校验和 |
 | `tests/validate.test.ts` | 14 | AC3：多选上限禁用与反选腾位；AC4：422 标准体 / FastAPI `loc` 体、脏数据丢弃、必填校验与 0 分算已答 |
 | `tests/submit.test.ts` | 9 | AC4：204 成功、422 带题号映射与锚点、422 无题号不误标、非本问卷题号丢弃、网络异常；防重复点击；提交体只含已作答 |
 | `tests/progress.test.ts` | 4 | 进度计数：0/5、按题型计数（含 0 分与空白串）、5/5、`isAnswered` 边界 |
@@ -122,12 +122,13 @@ interface SurveyQuestion { id: string; title: string; type: 'single'|'multi'|'ra
 ## 关键实现说明
 
 1. **草稿 key 含 event_id 与用户 id**：`survey_draft:<event_id>:<user_id>`，同一台设备切换账号或多场活动不会串稿；记录里另存 `version`，结构升级后旧草稿自动作废。
-2. **草稿只存本题答案**，不含手机号/姓名等个人信息；读回时 `loadDraft` 逐字段清洗（字符串 ≤2000 字、数字须有限、数组 ≤50 项且每项 ≤200 字、题号 ≤64 字），被篡改的数据一律丢弃，清洗后为空则视为无草稿；提交成功即 `clearDraft`，用户也可在小程序设置里清缓存。
-3. **500ms 防抖 + 离场兜底**：`createDraftWriter().schedule()` 合并窗口内连续作答；`onHide` / `onUnload` 调 `flush()`，保证在防抖窗口内退出也不丢稿。提交成功后 `clearDraft()` 并 `cancel()`。
-4. **多选上限**：`isOptionDisabled()` 只禁用「未选中且已达 `max_select`」的选项，已选项永远可点，否则无法反选；组件另有 `onChange` 兜底回退并 `triggerEvent('overflow')`。
-5. **422 逐题错误**：`reduceSubmitResult()` 把提交结果归约为 `success` / `invalid`（逐题文案 + 首错锚点）/ `error`（整体提示）。无题号或题号不属于本问卷时降级为整体提示，绝不误标到别的题。
-6. **滚动定位**：每个题型组件外层有 `<view id="q-{{q.id}}">` 锚点（组件内部节点 id 与页面锚点不在同一组件树，跨树 `#id` 选不到），页面用 `createSelectorQuery` 量位置后 `wx.pageScrollTo`。
-7. **防重复点击**：`acquireSubmitLock()` 在 `submitting` 或已成功时直接丢弃，提交按钮同时绑 `loading` 与 `disabled`。
+2. **草稿只存本题答案**，不含手机号/姓名等个人信息；读回时先验记录校验和，再按题目 schema 逐题清洗（评分须 0–5 / 0–10 整数，单选值须在选项集合内，多选须为合法选项且不超 `max_select`，文本不超 `max_length`，题号 1–64 字），任何一项不符即丢弃，清洗后为空视为无草稿；提交成功即 `clearDraft`，用户也可在小程序设置里清缓存。
+3. **草稿 key 不加盐**：草稿只在本机、值全部白名单过滤、提交即清除，加盐不增加本地防护强度，反而会让同一用户换设备后无法恢复。
+4. **500ms 防抖 + 离场兜底**：`createDraftWriter().schedule()` 合并窗口内连续作答；`onHide` / `onUnload` 调 `flush()`，保证在防抖窗口内退出也不丢稿。提交成功后 `clearDraft()` 并 `cancel()`。
+5. **多选上限**：`isOptionDisabled()` 只禁用「未选中且已达 `max_select`」的选项，已选项永远可点，否则无法反选；组件另有 `onChange` 兜底回退并 `triggerEvent('overflow')`。
+6. **422 逐题错误**：`reduceSubmitResult()` 把提交结果归约为 `success` / `invalid`（逐题文案 + 首错锚点）/ `error`（整体提示）。无题号或题号不属于本问卷时降级为整体提示，绝不误标到别的题。
+7. **滚动定位**：每个题型组件外层有 `<view id="q-{{q.id}}">` 锚点（组件内部节点 id 与页面锚点不在同一组件树，跨树 `#id` 选不到），页面用 `createSelectorQuery` 量位置后 `wx.pageScrollTo`。
+8. **防重复点击**：`acquireSubmitLock()` 在 `submitting` 或已成功时直接丢弃，提交按钮同时绑 `loading` 与 `disabled`。
 
 ## 截图清单（`docs/screenshots/`，模拟器 428×927）
 

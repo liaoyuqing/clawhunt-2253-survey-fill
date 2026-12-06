@@ -1,4 +1,4 @@
-import type { AnswerMap, AnswerValue } from '../typings/survey';
+import type { AnswerMap, AnswerValue, SurveyQuestion } from '../typings/survey';
 
 /** 草稿只存本题答案，不含手机号/姓名等个人信息；提交成功即 clearDraft，用户也可在小程序设置里清缓存。 */
 export interface DraftStorage {
@@ -13,10 +13,13 @@ export interface DraftRecord {
   user_id: string;
   answers: AnswerMap;
   saved_at: number;
+  checksum: number;
 }
 
 export const DRAFT_VERSION = 1;
 export const DRAFT_DEBOUNCE_MS = 500;
+
+const MAX_TEXT = 2000, MAX_ARRAY = 50, MAX_ITEM = 200, MAX_ID = 64;
 
 /** key 同时含 event_id 与当前用户 id，避免同一设备多账号串稿。 */
 export function draftKey(eventId: string, userId: string): string {
@@ -50,38 +53,65 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** 值域白名单：字符串（≤2000 字）、有限数字、字符串数组（≤50 项、每项 ≤200 字）。 */
-function sanitizeAnswerValue(v: unknown): AnswerValue | undefined {
-  if (typeof v === 'string') return v.length <= 2000 ? v : undefined;
-  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+/** 按题目 schema 逐题校验：题型、选项集合、评分范围、文本长度、多选上限。 */
+function cleanValue(q: SurveyQuestion | undefined, v: unknown): AnswerValue | undefined {
+  if (!q) return undefined;
+  if (typeof v === 'number') {
+    const max = q.scale === 'nps' ? 10 : q.scale === 'star5' ? 5 : -1;
+    return max >= 0 && Number.isInteger(v) && v >= 0 && v <= max ? v : undefined;
+  }
+  if (typeof v === 'string') {
+    if (v.length > Math.min(MAX_TEXT, q.max_length ?? MAX_TEXT)) return undefined;
+    if (q.type === 'single') return (q.options ?? []).some((o) => o.key === v) ? v : undefined;
+    return q.type === 'text' ? v : undefined;
+  }
   if (Array.isArray(v)) {
-    const out = v.filter((x): x is string => typeof x === 'string' && x.length <= 200);
-    return out.length > 0 && out.length <= 50 ? out : undefined;
+    if (q.type !== 'multi') return undefined;
+    const keys = new Set((q.options ?? []).map((o) => o.key));
+    const out = v.filter((x): x is string => typeof x === 'string' && x.length <= MAX_ITEM && keys.has(x));
+    const limit = q.max_select && q.max_select > 0 ? Math.min(q.max_select, MAX_ARRAY) : MAX_ARRAY;
+    return out.length > 0 && out.length === v.length && out.length <= limit ? out : undefined;
   }
   return undefined;
 }
 
-/** 逐字段清洗：题号 ≤64 字，值须过白名单，其余丢弃。 */
-export function sanitizeAnswers(raw: unknown): AnswerMap {
+export function sanitizeAnswers(raw: unknown, questions: SurveyQuestion[]): AnswerMap {
   if (!isRecord(raw)) return {};
+  const byId = new Map(questions.map((q) => [q.id, q]));
   const out: AnswerMap = {};
   for (const [k, v] of Object.entries(raw)) {
-    if (typeof k !== 'string' || k.length === 0 || k.length > 64) continue;
-    const ok = sanitizeAnswerValue(v);
+    if (typeof k !== 'string' || k.length === 0 || k.length > MAX_ID) continue;
+    const ok = cleanValue(byId.get(k), v);
     if (ok !== undefined) out[k] = ok;
   }
   return out;
 }
 
-/** 读草稿；key 不匹配、版本不匹配或结构损坏一律视为没有草稿。 */
-export function loadDraft(storage: DraftStorage, eventId: string, userId: string): AnswerMap | null {
+/** 一次性 32 位校验和：不改动也校验不了密码学强度，只用于发现本地记录被就地改写。 */
+function checksum(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/**
+ * 读草稿；key、版本、归属、校验和任一不符，或清洗后为空，一律视为没有草稿。
+ * 不对 key 加盐：草稿只在设备本地，加盐不增加本地防护强度，反而会让同一用户换设备后无法恢复。
+ */
+export function loadDraft(
+  storage: DraftStorage,
+  eventId: string,
+  userId: string,
+  questions: SurveyQuestion[],
+): AnswerMap | null {
   const raw = storage.get(draftKey(eventId, userId));
   if (!isRecord(raw)) return null;
   const record = raw as unknown as DraftRecord;
   if (record.version !== DRAFT_VERSION) return null;
   if (record.event_id !== eventId || record.user_id !== userId) return null;
   if (!isRecord(record.answers)) return null;
-  const answers = sanitizeAnswers(record.answers);
+  if (record.checksum !== checksum(JSON.stringify(record.answers))) return null;
+  const answers = sanitizeAnswers(record.answers, questions);
   return Object.keys(answers).length > 0 ? answers : null;
 }
 
@@ -100,6 +130,7 @@ export function saveDraftNow(
     user_id: userId,
     answers,
     saved_at: now,
+    checksum: checksum(JSON.stringify(answers)),
   };
   storage.set(key, record);
   return key;
