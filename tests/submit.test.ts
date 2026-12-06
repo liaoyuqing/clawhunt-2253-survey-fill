@@ -11,7 +11,7 @@ describe('AC4 提交结果归约：422 逐题错误 -> 标红 + 定位', () => {
     expect(out.kind).toBe('success');
   });
 
-  it('AC4-7 422 带题号：逐题错误映射到对应题目，锚点指向第一道错题', () => {
+  it('AC4-7 422 带题号：逐题错误映射到对应题目，首错题号指向第一道错题', () => {
     const out = reduceSubmitResult(survey.questions, {
       ok: false,
       status: 422,
@@ -23,7 +23,7 @@ describe('AC4 提交结果归约：422 逐题错误 -> 标红 + 定位', () => {
     expect(out.renderErrors.q_needs).toBe('资源对接最多选择 2 项');
     // 未出错的题目不会误标红
     expect(out.renderErrors.q_overall).toBe('');
-    expect(out.anchor).toBe('#q-q_needs');
+    expect(out.questionId).toBe('q_needs');
   });
 
   it('AC4-8 422 但无题号：只给整体提示，不误标任何题目', () => {

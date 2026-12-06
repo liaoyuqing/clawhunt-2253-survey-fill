@@ -26,10 +26,14 @@
 │   └── submit.ts    提交结果归约 + 防重复点击锁
 ├── api/survey.ts   GET /api/mini/events/{id}/survey、POST .../submit（当前 mock）
 ├── mock/data.ts    虚构问卷与五种 state 的演示入口
-├── tests/          vitest 单测（42 条）
+├── tests/          vitest 单测（48 条，含 5 条滚动定位）
+├── scripts/
+│   ├── ac-states.mts  场景表：把纯函数套到 docs/fixtures/*.json 上打印结果
+│   └── selfcheck.mjs  一条命令跑完单测 + 场景表，结果写 docs/checks/selfcheck.log
 └── docs/
     ├── screenshots/  13 张模拟器截图
-    └── checks/ac-states.log  逐条 AC 实测记录
+    ├── fixtures/     9 份最小场景数据（五种 state、答案、422 响应体）
+    └── checks/       ac-states.log / test-run.log / selfcheck.log
 ```
 
 ## 环境与依赖
@@ -43,9 +47,10 @@
 
 ```bash
 npm install          # 只装测试与类型依赖
-npm test             # 42 条单测
+npm test             # 48 条单测
 npm run test:reporter# 同上，verbose 输出每条用例名
 npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检查
+npm run selfcheck    # 单测 + 场景表，任一失败 exit 1（无需微信开发者工具）
 ```
 
 在微信开发者工具里运行：
@@ -60,22 +65,23 @@ npm run typecheck    # tsc --noEmit，页面/组件/工具/测试全量类型检
 `npm test`（vitest run）实测末行：
 
 ```
- Test Files  4 passed (4)
-      Tests  42 passed (42)
-   Start at  03:15:58
-   Duration  5.21s (transform 533ms, setup 0ms, collect 896ms, tests 72ms, environment 2ms, prepare 1.05s)
+ Test Files  5 passed (5)
+      Tests  48 passed (48)
+   Start at  03:30:37
+   Duration  8.06s (transform 647ms, setup 0ms, collect 950ms, tests 71ms, environment 2ms, prepare 1.13s)
 ```
 
-`npm run typecheck` 无任何输出（0 error）。
+`npm run typecheck` 无任何输出（0 error）。`npm run selfcheck` 两条均为 `[ok]`、exit 0，完整输出见 `docs/checks/selfcheck.log`。
 
 用例分布：
 
 | 文件 | 条数 | 覆盖 |
 | --- | --- | --- |
-| `tests/draft.test.ts` | 14 | AC2：落盘/恢复、key 含 event+user 不串稿、提交后清除、脏草稿兜底、500ms 防抖只写一次、flush/cancel、wx 适配层、AC2-8…12 篡改草稿逐题清洗与校验和；AC6-1/6-2：key 路径分隔符清洗与超长截断 |
+| `tests/draft.test.ts` | 15 | AC2：落盘/恢复、key 含 event+user 不串稿、提交后清除、脏草稿兜底、500ms 防抖只写一次、flush/cancel、wx 适配层、AC2-8…12 篡改草稿逐题清洗与校验和；AC6-1/6-2：key 路径分隔符清洗与超长截断 |
 | `tests/validate.test.ts` | 15 | AC3：多选上限禁用与反选腾位（AC3-1…6）；AC4：422 标准体 / FastAPI `loc` 体（含 loc 下标反查）、脏数据丢弃、必填校验与 0 分算已答 |
-| `tests/submit.test.ts` | 9 | AC4：204 成功、422 带题号映射与锚点、422 无题号不误标、非本问卷题号丢弃、网络异常；防重复点击；提交体只含已作答 |
+| `tests/submit.test.ts` | 9 | AC4：204 成功、422 带题号映射与首错题号、422 无题号不误标、非本问卷题号丢弃、网络异常；防重复点击；提交体只含已作答 |
 | `tests/progress.test.ts` | 4 | 进度计数：0/5、按题型计数（含 0 分与空白串）、5/5、`isAnswered` 边界 |
+| `tests/scroll.test.ts` | 5 | AC4：`scrollToQuestion` 命中/未命中/负值夹取；`toScrollDeps` 走 `createSelectorQuery` + `selectViewport().scrollOffset()` 真 API；`exec` 返回空不误滚 |
 
 单测全部通过注入的 mock 与假定时器驱动，不依赖微信运行时：
 
@@ -128,7 +134,7 @@ interface SurveyQuestion { id: string; title: string; type: 'single'|'multi'|'ra
 4. **500ms 防抖 + 离场兜底**：`utils/draft-writer.ts` 的 `createDraftWriter().schedule()` 合并窗口内连续作答；`onHide` / `onUnload` 调 `flush()`，保证在防抖窗口内退出也不丢稿。提交成功后 `clearDraft()` 并 `cancel()`。
 5. **多选上限**：`isOptionDisabled()` 只禁用「未选中且已达 `max_select`」的选项，已选项永远可点，否则无法反选；组件另有 `onChange` 兜底回退并 `triggerEvent('overflow')`。
 6. **422 逐题错误**：`reduceSubmitResult()` 把提交结果归约为 `success` / `invalid`（逐题文案 + 首错锚点）/ `error`（整体提示）。无题号或题号不属于本问卷时降级为整体提示，绝不误标到别的题。
-7. **滚动定位**：每个题型组件外层有 `<view id="q-{{q.id}}">` 锚点（组件内部节点 id 与页面锚点不在同一组件树，跨树 `#id` 选不到），页面用 `createSelectorQuery` 量位置后 `wx.pageScrollTo`。
+7. **滚动定位走官方 API**：小程序没有 URL 锚点滚动，`utils/scroll.ts` 的 `toScrollDeps()` 把 `createSelectorQuery().select('#q-<id>').boundingClientRect()` 与 `selectViewport().scrollOffset()` 一起 `exec()` 成 Promise，`scrollToQuestion()` 再把位置交给 `wx.pageScrollTo`（负值夹到 0）。页面锚点 `<view id="q-{{q.id}}">` 在页面树里，组件内部节点 id 与它不在同一棵树，因此不能省掉这层包壳。
 8. **防重复点击**：`acquireSubmitLock()` 在 `submitting` 或已成功时直接丢弃，提交按钮同时绑 `loading` 与 `disabled`。
 9. **归属校验用清洗后的 id**：`loadDraft()` 比对 `record.event_id` / `record.user_id` 时同样走 `safeSeg()`，保证同一个非法 id 前后落到同一条记录。
 

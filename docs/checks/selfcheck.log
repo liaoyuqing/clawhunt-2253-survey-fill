@@ -1,0 +1,37 @@
+# selfcheck 输出（node scripts/selfcheck.mjs）
+
+[ok] 单元测试 (vitest run) (exit 0)
+
+
+ ✓ tests/scroll.test.ts (5 tests) 11ms
+ ✓ tests/progress.test.ts (4 tests) 9ms
+ ✓ tests/validate.test.ts (15 tests) 20ms
+ ✓ tests/submit.test.ts (9 tests) 14ms
+ ✓ tests/draft.test.ts (15 tests) 30ms
+
+ Test Files  5 passed (5)
+      Tests  48 passed (48)
+   Start at  03:32:19
+   Duration  10.68s (transform 781ms, setup 0ms, collect 1.14s, tests 84ms, environment 2ms, prepare 1.78s)
+
+[ok] 场景表 (scripts/ac-states.mts) (exit 0)
+=== 状态视图（describeState） ===
+state                     blocking                  badge                     text
+available                 false                     -                         （渲染问卷）
+not_eligible              true                      未签到                       签到后才能填写问卷
+not_open                  true                      未开放                       问卷将于 12 月 20 日 开放
+closed                    true                      已截止                       问卷已截止
+submitted                 true                      已提交                       感谢你的反馈
+=== 进度（buildProgress） ===
+fixture                   answered                  text
+answers-partial.json      4                         已答 4 / 共 5 题
+answers-empty.json        0                         已答 0 / 共 5 题
+=== 必填校验（validateRequired -> toErrorMap） ===
+missing=q_overall,q_recommend,q_topic,q_needs  map=[{"question_id":"q_overall","message":"此题为必答题"},{"question_id":"q_recommend","message":"此题为必答题"},{"question_id":"q_topic","message":"此题为必答题"},{"question_id":"q_needs","message":"此题为必答题"}]
+=== 服务端 422 逐题映射（mapServerErrors） ===
+server-422.json           invalid                   标红:q_topic,q_needs        首错:q_topic
+server-422-unmapped.json  error                     标红:(none)                 首错:-
+=== 提交锁（acquireSubmitLock） ===
+{"submitting":false,"done":false} -> true
+{"submitting":true,"done":false} -> false
+{"submitting":false,"done":true} -> false

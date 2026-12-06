@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SurveyQuestion } from '../typings/survey';
 import {
   DRAFT_DEBOUNCE_MS,
@@ -10,6 +10,8 @@ import {
 } from '../utils/draft';
 import { createDraftWriter } from '../utils/draft-writer';
 import { createFakeTimers, createMockStorage } from './helpers/mock-storage';
+
+afterEach(() => { vi.useRealTimers(); });
 
 const EVENT = 'evt-demo-001';
 const USER = 'u-demo-7f3a';
@@ -252,5 +254,27 @@ describe('draftKey 输入加固', () => {
     saveDraftNow(storage, 'evt-demo-001', longUser, { q_comment: '截断后仍可取回' });
     expect(loadDraft(storage, 'evt-demo-001', longUser, QUESTIONS)).toEqual({ q_comment: '截断后仍可取回' });
     expect(loadDraft(storage, 'evt-demo-001', '9'.repeat(64), QUESTIONS)).toEqual({ q_comment: '截断后仍可取回' });
+  });
+});
+
+describe('AC2-13 真实定时器上的 500ms 防抖（不注入 setTimer）', () => {
+  it('连续 3 次作答后 499ms 未写盘、再过 1ms 只写 1 次且为最后一版', () => {
+    vi.useFakeTimers();
+    const store = new Map<string, unknown>();
+    const writes: string[] = [];
+    const storage = createWxStorage({
+      getStorageSync: (k: string) => (store.has(k) ? store.get(k) : ''),
+      setStorageSync: (k: string, v: unknown) => { store.set(k, v); writes.push(k); },
+      removeStorageSync: (k: string) => { store.delete(k); },
+    });
+    const writer = createDraftWriter({ storage, eventId: EVENT, userId: USER });
+    writer.schedule({ q_comment: 'a' });
+    writer.schedule({ q_comment: 'ab' });
+    writer.schedule({ q_comment: 'abc' });
+    vi.advanceTimersByTime(499);
+    expect(writes).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(writes).toEqual([draftKey(EVENT, USER)]);
+    expect(loadDraft(storage, EVENT, USER, QUESTIONS)).toEqual({ q_comment: 'abc' });
   });
 });

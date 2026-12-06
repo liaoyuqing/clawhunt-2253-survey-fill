@@ -1,11 +1,20 @@
-# 2253 测试与类型检查记录（生成于实测输出，已去掉 ANSI 颜色与本机绝对路径）
+# 测试输出（npm test / npm run typecheck）
 
-命令：npm test   （package.json scripts.test = vitest run --reporter=verbose）
+## 1) npm test -> vitest run
+
+命令：npm test   结果：exit 0
+
+
 
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 未作答时为 0 / 5
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 按题型分别计数（评分 0 分、多选数组、文本空白）
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > 全部作答时为 5 / 5
  ✓ tests/progress.test.ts > 顶部进度「已答 N / 共 M 题」 > isAnswered 对各类空值返回 false
+ ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-11 命中题目：pageScrollTo 收到位置并返回 true
+ ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-12 元素不存在：不滚动、返回 false
+ ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-13 位置为负：夹到 0 再滚动
+ ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-14 toScrollDeps 走真 API：selector 带 #q- 前缀，viewport.scrollTop 计入最终位置
+ ✓ tests/scroll.test.ts > AC4 滚动定位：createSelectorQuery 量位置 + pageScrollTo > AC4-15 量不到元素（rect 为 null）：返回 false 且不滚动
  ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-1 未达上限时所有选项可选
  ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-2 选满 2 项后，未选中项全部禁用，已选中项仍可反选
  ✓ tests/validate.test.ts > AC3 多选达到 max_select 后其余选项禁用 > AC3-3 点击第 3 项时 toggleMulti 不新增，返回原集合
@@ -22,7 +31,7 @@
  ✓ tests/validate.test.ts > 必填校验与滚动定位 > 空白字符串等同于未作答
  ✓ tests/validate.test.ts > 必填校验与滚动定位 > 存在错误时 firstErrorIndex 指向待定位的首个错误下标
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-6 204 成功：归约为 success，页面据此清草稿并切感谢视图
- ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-7 422 带题号：逐题错误映射到对应题目，锚点指向第一道错题
+ ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-7 422 带题号：逐题错误映射到对应题目，首错题号指向第一道错题
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-8 422 但无题号：只给整体提示，不误标任何题目
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-9 422 的错误题号不属于本问卷：同样只给整体提示
  ✓ tests/submit.test.ts > AC4 提交结果归约：422 逐题错误 -> 标红 + 定位 > AC4-10 网络异常 / 非 422 失败：归约为 error，不清草稿也不切视图
@@ -44,13 +53,14 @@
  ✓ tests/draft.test.ts > AC2 草稿暂存与恢复 > AC2-12 记录被就地改写（answers 改一个字符但校验和不变）时按无草稿处理
  ✓ tests/draft.test.ts > draftKey 输入加固 > AC6-1 含路径分隔符的 user_id 与纯字母版本落到同一个 key，且 key 里不含分隔符
  ✓ tests/draft.test.ts > draftKey 输入加固 > AC6-2 超长 user_id 截断到 64 后仍能正常存与取
+ ✓ tests/draft.test.ts > AC2-13 真实定时器上的 500ms 防抖（不注入 setTimer） > 连续 3 次作答后 499ms 未写盘、再过 1ms 只写 1 次且为最后一版
 
- Test Files  4 passed (4)
-      Tests  42 passed (42)
-   Start at  03:15:58
-   Duration  5.21s (transform 334ms, setup 0ms, collect 492ms, tests 39ms, environment 1ms, prepare 590ms)
+ Test Files  5 passed (5)
+      Tests  48 passed (48)
+   Start at  03:31:48
+   Duration  8.81s (transform 627ms, setup 0ms, collect 961ms, tests 78ms, environment 2ms, prepare 1.04s)
 
-命令：npm run typecheck   （tsc --noEmit -p tsconfig.json）
-输出：（无输出 = 0 error）  退出码 0
 
-合计：Test Files 4 passed / Tests 42 passed / typecheck 0 error
+## 2) npm run typecheck -> tsc --noEmit -p tsconfig.json
+
+命令：npm run typecheck   结果：exit 0（无任何输出 = 0 error）

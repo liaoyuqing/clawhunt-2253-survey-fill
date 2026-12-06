@@ -7,6 +7,7 @@ import { describeState } from '../../utils/state';
 import { applyAnswer, buildSubmitPayload, clearError } from '../../utils/answers';
 import { acquireSubmitLock, reduceSubmitResult } from '../../utils/submit';
 import { fetchSurvey, submitSurvey } from '../../api/survey';
+import { scrollToQuestion, toScrollDeps, type ScrollDeps } from '../../utils/scroll';
 
 /** 演示用户 id：演示工程不接登录，用本地存储里的演示身份；真实接入时换成登录态里的 user_id。 */
 const USER_ID_STORAGE_KEY = 'demo_user_id';
@@ -100,6 +101,7 @@ Page({
       }
     }
     this.userId = userId;
+    this.scrollDeps = toScrollDeps(wx);
   },
 
   loadSurvey(eventId: string) {
@@ -241,24 +243,12 @@ Page({
     });
   },
 
-  /** 标红 + 滚动定位到第一道错题。 */
+  /** 标红 + 定位到第一道错题（小程序无 URL 锚点，走 scrollToQuestion）。 */
   applyErrors(errors: QuestionError[]) {
     const survey = this.survey;
     if (!survey || errors.length === 0) return;
-    this.setData({ errors: toRenderErrors(survey.questions, errors) }, () => {
-      this.scrollToQuestion(errors[0].question_id);
-    });
-  },
-
-  scrollToQuestion(qid: string) {
-    const query = wx.createSelectorQuery();
-    query.select(`#q-${qid}`).boundingClientRect();
-    query.selectViewport().scrollOffset();
-    query.exec((res: unknown[]) => {
-      const rect = res[0] as { top?: number } | null;
-      const viewport = res[1] as { scrollTop?: number } | null;
-      if (!rect || typeof rect.top !== 'number') return;
-      wx.pageScrollTo({ scrollTop: Math.max(0, (viewport?.scrollTop ?? 0) + rect.top - 12), duration: 220 });
+    this.setData({ errors: toRenderErrors(survey.questions, errors) }, async () => {
+      if (this.scrollDeps) await scrollToQuestion(this.scrollDeps, errors[0].question_id);
     });
   },
 

@@ -145,16 +145,6 @@ export function toRenderErrors(
   return map;
 }
 
-/** 滚动定位锚点：页面用 id="q-<题号>" 包裹每个题型组件。 */
-export function scrollAnchor(questionId: string): string {
-  return `#q-${questionId}`;
-}
-
-/** 从逐题错误算出需要滚动到的锚点；无错误返回空串（不滚动）。 */
-export function firstErrorAnchor(errors: QuestionError[]): string {
-  return errors.length > 0 ? scrollAnchor(errors[0].question_id) : '';
-}
-
 /** 已标红题号列表，供日志/断言使用。 */
 export function erroredQuestionIds(errors: QuestionError[]): string[] {
   return errors.map((e) => e.question_id);

@@ -1,0 +1,12 @@
+{
+  "errors": [
+    {
+      "question_id": "q_topic",
+      "message": "该议题场次已满，请改选其他方向"
+    },
+    {
+      "question_id": "q_needs",
+      "message": "资源对接最多选择 2 项"
+    }
+  ]
+}

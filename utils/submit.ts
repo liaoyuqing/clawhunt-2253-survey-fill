@@ -4,13 +4,13 @@ import type { SubmitResult } from '../api/survey';
 
 export type SubmitOutcome =
   | { kind: 'success' }
-  | { kind: 'invalid'; errors: QuestionError[]; renderErrors: Record<string, string>; anchor: string }
+  | { kind: 'invalid'; errors: QuestionError[]; renderErrors: Record<string, string>; questionId: string }
   | { kind: 'error'; message: string };
 
 /**
  * 提交结果归约（纯函数，页面只负责 setData）：
  * - 204 / ok            -> success（页面清草稿并切到感谢视图）
- * - 422 + 可归属题号     -> invalid，逐题错误 + 首错锚点，用于标红与滚动定位
+ * - 422 + 可归属题号     -> invalid，逐题错误 + 首错题号，用于标红与滚动定位
  * - 422 但无题号         -> error，只给整体提示，不误标任何题目
  * - 其他状态码 / 网络异常 -> error
  */
@@ -34,7 +34,7 @@ export function reduceSubmitResult(
       kind: 'invalid',
       errors,
       renderErrors: toRenderErrors(questions, errors),
-      anchor: `#q-${errors[0].question_id}`,
+      questionId: errors[0].question_id,
     };
   }
 

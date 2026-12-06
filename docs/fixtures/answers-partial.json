@@ -1,0 +1,10 @@
+{
+  "q_overall": 4,
+  "q_recommend": 8,
+  "q_topic": "supply",
+  "q_needs": [
+    "buyer",
+    "fund"
+  ],
+  "q_comment": ""
+}
