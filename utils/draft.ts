@@ -162,6 +162,9 @@ export interface DraftWriterOptions {
   clearTimer?: (handle: unknown) => void;
 }
 
+const DEFAULT_SET_TIMER = (fn: () => void, ms: number): unknown => setTimeout(fn, ms) as unknown;
+const DEFAULT_CLEAR_TIMER = (h: unknown): void => clearTimeout(h as ReturnType<typeof setTimeout>);
+
 /**
  * 500ms 防抖写入器。定时器与时钟都可注入，单测用假定时器断言"连续 5 次作答只写 1 次"。
  */
@@ -169,8 +172,8 @@ export function createDraftWriter(options: DraftWriterOptions): DraftWriter {
   const { storage, eventId, userId } = options;
   const delayMs = options.delayMs ?? DRAFT_DEBOUNCE_MS;
   const now = options.now ?? (() => Date.now());
-  const setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms) as unknown);
-  const clearTimer = options.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  const setTimer = options.setTimer ?? DEFAULT_SET_TIMER;
+  const clearTimer = options.clearTimer ?? DEFAULT_CLEAR_TIMER;
 
   let handle: unknown = null;
   let lastAnswers: AnswerMap | null = null;
